@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0D1110">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Strength Log">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Strength Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#EEF1F0; --surface:#FFFFFF; --surface2:#F6F8F7;
+  --ink:#131A18; --ink2:#43514D; --muted:#6E7D78;
+  --line:#DCE3E1; --line2:#C6D0CD;
+  --accent:#C77D28; --accent-soft:rgba(199,125,40,.13); --accent-ink:#8E5312;
+  --blue:#2E6FB7; --white-chip:#AEB8B5; --green:#2F8F5B;
+  --good:#2F7D55; --bad:#AE4334;
+  --shadow:0 1px 2px rgba(19,26,24,.06),0 4px 14px rgba(19,26,24,.05);
+  --r:10px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0D1110; --surface:#161B1A; --surface2:#1D2422;
+    --ink:#E7EDEB; --ink2:#B3C0BC; --muted:#8A9894;
+    --line:#283130; --line2:#37423F;
+    --accent:#BE7C2E; --accent-soft:rgba(190,124,46,.18); --accent-ink:#E0A458;
+    --blue:#5B9AD8; --white-chip:#8B9793; --green:#4FA877;
+    --good:#5AA97C; --bad:#D4776A;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0D1110; --surface:#161B1A; --surface2:#1D2422;
+  --ink:#E7EDEB; --ink2:#B3C0BC; --muted:#8A9894;
+  --line:#283130; --line2:#37423F;
+  --accent:#BE7C2E; --accent-soft:rgba(190,124,46,.18); --accent-ink:#E0A458;
+  --blue:#5B9AD8; --white-chip:#8B9793; --green:#4FA877;
+  --good:#5AA97C; --bad:#D4776A;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  font-size:17px; line-height:1.45;
+  -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent;
+}
+.num,.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;font-variant-numeric:tabular-nums}
+h1,h2,h3,.disp{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",sans-serif;font-weight:600;text-wrap:balance}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* ---------- shell ---------- */
+#wrap{max-width:560px;margin:0 auto;padding:0 16px;
+  padding-block:calc(14px + env(safe-area-inset-top,0px)) 118px}
+.offl{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+  border:1px solid var(--line2);border-radius:999px;padding:3px 9px;white-space:nowrap}
+header.top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding-bottom:12px}
+.brand{font-size:21px;letter-spacing:-.01em}
+.brand span{color:var(--accent);font-weight:700}
+.datefield{display:flex;align-items:center;gap:6px;font-size:14.5px;color:var(--muted)}
+.datefield input{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:8px 9px;font-size:15px;font-family:"IBM Plex Mono",monospace}
+
+nav.tabs{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:color-mix(in srgb,var(--surface) 92%,transparent);
+  backdrop-filter:blur(12px);border-top:1px solid var(--line);
+  padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));
+}
+nav.tabs .inner{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+nav.tabs button{
+  padding:11px 4px 10px;border-radius:9px;text-align:center;
+  font-size:12.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+}
+nav.tabs button[aria-current="true"]{color:var(--accent-ink);background:var(--accent-soft)}
+nav.tabs .tn{display:block;font-family:"IBM Plex Mono",monospace;font-size:18px;letter-spacing:0;font-weight:500;color:var(--ink);margin-bottom:1px}
+nav.tabs button[aria-current="true"] .tn{color:var(--accent-ink)}
+
+/* ---------- exercise list ---------- */
+.exlist{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow)}
+.ex{background:var(--surface)}
+.ex.open{background:var(--surface2)}
+.exhead{display:flex;align-items:center;gap:12px;width:100%;padding:17px 14px;text-align:left}
+.chip{flex:none;width:12px;height:26px;border-radius:3px;background:var(--white-chip)}
+.chip.blue{background:var(--blue)} .chip.green{background:var(--green)}
+.chip.white{background:transparent;border:2px solid var(--white-chip)}
+.exname{flex:1;min-width:0}
+.exname b{display:block;font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:600;font-size:19px;letter-spacing:-.005em;line-height:1.2}
+.exname .sub{display:block;font-size:13px;color:var(--muted);letter-spacing:.02em;margin-top:1px}
+.exsum{flex:none;text-align:right;font-size:15px}
+.exsum .v{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;font-weight:500}
+.exsum .t{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase}
+.exsum.done .v{color:var(--accent-ink)}
+.exsum.empty .v{color:var(--line2)}
+
+.expand{padding:0 14px 16px;display:flex;flex-direction:column;gap:12px}
+.setrow{display:flex;align-items:center;gap:6px}
+.setheads{display:flex;gap:6px;margin-bottom:-4px}
+.setheads span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center}
+.setheads .a{flex:1} .setheads .b{width:15px} .setheads .c{flex:1} .setheads .d{width:34px}
+.stepper{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line2);border-radius:9px;overflow:hidden;flex:1}
+.stepper button{width:44px;height:58px;font-size:26px;font-weight:500;color:var(--ink2);flex:none}
+.stepper button:active{background:var(--accent-soft)}
+.stepper input{
+  flex:1;min-width:0;width:100%;text-align:center;border:none;background:none;
+  font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;
+  font-size:24px;font-weight:500;padding:0;-moz-appearance:textfield;
+}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.stepper .unit{font-size:11px;color:var(--muted);padding-right:9px;letter-spacing:.05em;text-transform:uppercase}
+.times{color:var(--muted);font-family:"IBM Plex Mono",monospace;font-size:15px;flex:none}
+.delset{width:34px;height:58px;flex:none;color:var(--muted);font-size:19px;line-height:1}
+.addset{
+  width:100%;padding:17px;border:1px dashed var(--line2);border-radius:9px;
+  color:var(--accent-ink);font-weight:600;font-size:16.5px;background:var(--surface);
+}
+.addset:active{background:var(--accent-soft)}
+.addset .hint{font-family:"IBM Plex Mono",monospace;font-weight:400;color:var(--muted);font-size:15px}
+
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:11px;font-size:14.5px;color:var(--ink2);
+  background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px}
+.settings label{display:flex;flex-direction:column;gap:3px;min-width:0}
+.settings .k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.settings input{background:none;border:none;border-bottom:1px dashed var(--line2);
+  font-family:"IBM Plex Mono",monospace;font-size:15.5px;padding:4px 2px;width:100%;min-width:0}
+.settings input:focus{outline:none;border-bottom-color:var(--accent)}
+
+.recent{font-size:14.5px;display:flex;flex-direction:column;gap:0}
+.recent .rt{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.recent .r{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}
+.recent .r .d{font-family:"IBM Plex Mono",monospace;color:var(--muted);font-size:13px;flex:none;width:50px}
+.recent .r .s{font-family:"IBM Plex Mono",monospace;flex:1;color:var(--ink2)}
+.recent .r .v{font-family:"IBM Plex Mono",monospace;color:var(--muted);font-size:13px;flex:none}
+
+.note{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);
+  padding:13px;font-size:16.5px;resize:vertical;min-height:74px;box-shadow:var(--shadow)}
+.note::placeholder{color:var(--muted)}
+.lbl{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:18px 0 7px;display:block}
+
+/* ---------- progress ---------- */
+.chipsrow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pill{padding:11px 17px;border-radius:999px;border:1px solid var(--line2);background:var(--surface);
+  font-size:15px;font-weight:500;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.pill .dot{width:7px;height:7px;border-radius:2px;background:var(--white-chip);flex:none}
+.pill .dot.blue{background:var(--blue)} .pill .dot.green{background:var(--green)}
+.pill .dot.white{background:transparent;border:1.5px solid var(--white-chip)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.chartcard{padding:14px 12px 10px}
+.chartcard h2{margin:0 0 2px;font-size:19px;letter-spacing:-.005em}
+.chartcard .cs{font-size:13px;color:var(--muted);margin-bottom:10px}
+.chartwrap{position:relative;touch-action:pan-y}
+svg{display:block;width:100%;height:auto;max-width:100%;overflow:visible}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line2);
+  border-radius:8px;padding:7px 9px;font-size:12px;box-shadow:var(--shadow);z-index:5;min-width:120px}
+.tip .td{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);letter-spacing:.03em}
+.tip .tv{font-family:"IBM Plex Mono",monospace;font-size:17px;font-weight:600;color:var(--accent-ink)}
+.tip .ts{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--ink2);margin-top:2px}
+.tip .tn2{font-size:12.5px;color:var(--muted);margin-top:3px;font-style:italic;max-width:180px}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);
+  border-top:1px solid var(--line);margin-top:12px}
+.stat{background:var(--surface);padding:11px 4px;text-align:center}
+.stat .sv{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums;font-size:18px;font-weight:500;display:block;line-height:1.25}
+.stat .sk{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:block}
+.up{color:var(--good)} .down{color:var(--bad)}
+
+.smalls{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:9px}
+.sm{padding:13px 13px 8px;text-align:left;width:100%}
+.sm[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--shadow)}
+.sm .smh{display:flex;align-items:center;gap:7px;margin-bottom:1px}
+.sm .smn{font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:600;font-size:15.5px;flex:1;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm .smv{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+
+/* ---------- data tab ---------- */
+.sect{padding:15px 16px;margin-bottom:10px}
+.sect h3{margin:0 0 4px;font-size:17.5px}
+.sect p{margin:0 0 13px;font-size:14px;color:var(--muted);line-height:1.5}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:14px 18px;border-radius:9px;border:1px solid var(--line2);background:var(--surface2);
+  font-size:15.5px;font-weight:600;color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.45}
+.ta{width:100%;min-height:96px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;
+  padding:9px;font-family:"IBM Plex Mono",monospace;font-size:11px;resize:vertical}
+.status{font-size:13.5px;color:var(--muted);margin-top:9px;min-height:17px}
+.status.ok{color:var(--good)} .status.err{color:var(--bad)}
+.exedit{display:flex;align-items:center;gap:9px;padding:11px 0;border-top:1px solid var(--line);font-size:15px}
+.exedit .chip{height:18px}
+.exedit .n{flex:1;min-width:0;font-weight:500}
+.exedit .m{font-family:"IBM Plex Mono",monospace;font-size:13px;color:var(--muted)}
+.exedit .x{color:var(--muted);font-size:18px;padding:8px 11px;flex:none}
+.newex{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}
+.newex input,.newex select{padding:13px;border:1px solid var(--line2);border-radius:8px;background:var(--surface);font-size:15.5px}
+.newex .full{grid-column:1/-1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+</head>
+<body>
+<div id="wrap">
+  <header class="top">
+    <div class="brand disp">Strength <span>Log</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="offl" id="offl" hidden>Offline</span>
+      <label class="datefield">Session <input type="date" id="dateIn"></label>
+    </div>
+  </header>
+  <main id="view"></main>
+</div>
+
+<nav class="tabs"><div class="inner">
+  <button id="tab-log" data-tab="log"><span class="tn">✎</span>Log</button>
+  <button id="tab-progress" data-tab="progress"><span class="tn">◠</span>Progress</button>
+  <button id="tab-data" data-tab="data"><span class="tn">⇅</span>Data</button>
+</div></nav>
+
+<script>
+/* ===== SEED (imported from the Excel sheet) ===== */
+const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blue 1","settings":"Seat 5","line":"blue"},{"id":"row","name":"Row","machine":"Blue 3","settings":"Seat 5","line":"blue"},{"id":"leg_press","name":"Leg Press","machine":"White 2","settings":"Seat 5","line":"white"},{"id":"torso_rotation","name":"Torso Rotation","machine":"White 10","settings":"Seat 8","line":"white"},{"id":"pull_down","name":"Pull Down","machine":"White 5","settings":"Seat 4","line":"white"},{"id":"vertical_traction","name":"Vertical Traction","machine":"Green 2","settings":"","line":"green"}],"sessions":[{"d":"2024-01-08","n":"","e":{"chest_press":[[60,15],[60,11],[60,8]],"row":[[60,15],[60,15],[60,15]],"leg_press":[[230,15],[235,15],[240,15]],"torso_rotation":[[130,15],[135,15],[140,15]],"pull_down":[[110,15],[110,12],[110,8]]}},{"d":"2024-01-13","n":"","e":{"chest_press":[[60,15],[65,10]],"row":[[60,15],[60,15],[60,10]],"leg_press":[[235,15],[240,15],[245,15]],"torso_rotation":[[130,15],[135,15],[140,15]],"pull_down":[[110,15],[110,10],[110,8]]}},{"d":"2024-01-20","n":"","e":{"chest_press":[[60,15],[65,11],[70,5]],"row":[[60,15],[60,15],[60,10]],"leg_press":[[235,15],[240,15],[245,15]],"torso_rotation":[[130,15],[135,15],[140,15]],"pull_down":[[110,15],[110,10],[110,8]]}},{"d":"2024-01-22","n":"","e":{"chest_press":[[65,15],[65,10],[70,6]],"row":[[60,15],[65,15],[65,12]],"leg_press":[[235,15],[240,15],[245,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,8],[115,6]]}},{"d":"2024-01-26","n":"","e":{"chest_press":[[70,13],[70,8],[70,5]],"row":[[65,15],[70,15],[70,8]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,8],[115,6]]}},{"d":"2024-01-28","n":"","e":{"chest_press":[[70,13],[70,8],[70,5]],"row":[[70,15],[70,15],[70,8]]}},{"d":"2024-01-29","n":"","e":{"chest_press":[[70,13],[70,6],[70,6]],"row":[[70,15],[70,13],[70,8]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]]}},{"d":"2024-02-05","n":"","e":{"chest_press":[[70,13],[70,8],[70,6]],"row":[[70,15],[70,12],[70,8]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,7],[115,6]]}},{"d":"2024-02-10","n":"Torso Rotation: Broken","e":{"chest_press":[[70,14],[70,6],[70,6]],"row":[[70,15],[70,12],[70,8]],"leg_press":[[240,15],[245,15],[250,15]],"pull_down":[[115,15],[115,8],[115,6]]}},{"d":"2024-02-12","n":"","e":{"chest_press":[[70,14],[70,7],[70,6]],"row":[[70,15],[70,14],[70,9]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,8],[115,8]]}},{"d":"2024-02-18","n":"","e":{"chest_press":[[70,15],[70,7],[70,4]],"row":[[70,15],[70,14],[70,10]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,8],[115,8]]}},{"d":"2024-02-25","n":"","e":{"chest_press":[[70,15],[70,7],[70,4]],"row":[[70,15],[70,14],[70,10]],"leg_press":[[240,15],[245,15],[250,15]],"torso_rotation":[[135,15],[140,15],[145,15]]}},{"d":"2024-03-01","n":"","e":{"chest_press":[[70,13],[70,7],[70,6]],"row":[[70,15],[70,12],[70,10]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[135,15],[140,15],[145,15]],"pull_down":[[115,15],[115,8],[115,8]]}},{"d":"2024-03-03","n":"","e":{"chest_press":[[70,12],[70,8],[70,6]],"row":[[75,12],[75,12],[75,10]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[140,15],[145,15],[150,15]],"pull_down":[[120,12],[120,9],[120,6]]}},{"d":"2024-03-08","n":"Leg Press: cramps","e":{"chest_press":[[70,14],[70,8],[70,6]],"row":[[75,15],[70,11],[70,12]],"leg_press":[[245,15],[250,15]],"torso_rotation":[[140,15],[145,15],[150,15]],"pull_down":[[120,12],[120,10],[120,7]]}},{"d":"2024-03-11","n":"Other machine before workout","e":{"chest_press":[[70,12],[60,7],[50,6]],"row":[[75,15],[70,11],[70,12]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[140,15],[145,15],[150,15]]}},{"d":"2024-03-15","n":"","e":{"chest_press":[[70,12],[70,8],[60,10]],"row":[[75,13],[70,12],[70,12]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[140,15],[145,15],[150,15]],"pull_down":[[120,12],[120,10],[120,9]]}},{"d":"2024-03-18","n":"","e":{"chest_press":[[70,15],[70,9],[65,7]],"row":[[75,15],[70,12]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[145,15],[150,15],[155,15]],"pull_down":[[120,12],[120,10],[120,9]]}},{"d":"2024-03-23","n":"","e":{"chest_press":[[70,12],[70,7],[65,6]],"row":[[75,15],[70,12]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[120,15],[120,8],[115,8]]}},{"d":"2024-03-25","n":"","e":{"chest_press":[[70,13],[65,9],[65,5]],"row":[[70,15],[70,10],[70,8]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[120,15],[120,10],[115,10]]}},{"d":"2024-03-29","n":"","e":{"chest_press":[[70,14],[70,7],[60,5]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[120,15],[120,10],[115,10]]}},{"d":"2024-04-12","n":"","e":{"chest_press":[[65,15],[65,6],[65,4]],"row":[[70,15],[70,13],[70,8]],"leg_press":[[245,15],[250,15],[255,15]]}},{"d":"2024-04-16","n":"","e":{"chest_press":[[65,15],[65,8],[65,6]],"row":[[70,15],[70,13],[70,10]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[120,15],[120,10],[115,10]]}},{"d":"2024-04-21","n":"","e":{"chest_press":[[65,15],[65,8],[65,6]],"row":[[75,15],[70,13],[70,8]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[120,15],[115,10],[115,8]]}},{"d":"2024-04-26","n":"","e":{"chest_press":[[65,12]],"row":[[70,15],[70,13],[70,10]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[150,15],[155,15],[160,15]],"pull_down":[[110,15],[110,12],[110,10]]}},{"d":"2024-04-28","n":"Vertical Traction: Circuit","e":{"chest_press":[[65,14],[65,13]],"row":[[70,15],[70,12],[70,8]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15],[110,14]]}},{"d":"2024-05-12","n":"","e":{"chest_press":[[65,15],[60,14]],"row":[[70,15],[60,14],[60,8]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15]]}},{"d":"2024-05-17","n":"","e":{"chest_press":[[65,15],[60,12]],"row":[[60,15],[60,15],[60,10]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,14],[110,10]]}},{"d":"2024-05-24","n":"","e":{"chest_press":[[60,15],[60,15],[60,14]],"row":[[60,15],[60,15],[60,15]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,14],[110,15]]}},{"d":"2024-05-31","n":"","e":{"chest_press":[[60,15],[60,15],[60,15]],"row":[[60,15],[60,15],[60,15]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15],[110,12]]}},{"d":"2024-08-12","n":"","e":{"chest_press":[[60,15],[60,12],[60,11]],"row":[[60,15],[60,8]],"leg_press":[[245,15],[250,15],[255,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,12],[110,11]]}},{"d":"2024-08-19","n":"","e":{"chest_press":[[60,15],[60,12],[60,11]],"row":[[60,15],[60,15]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,12],[110,10]]}},{"d":"2024-09-13","n":"","e":{"chest_press":[[60,15],[60,12],[60,9]],"row":[[60,15],[60,15],[60,7]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,9],[110,8]]}},{"d":"2024-09-20","n":"","e":{"chest_press":[[60,15],[60,15],[60,10]],"row":[[60,15],[60,15],[60,15]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15],[110,12]]}},{"d":"2024-09-27","n":"","e":{"chest_press":[[65,13],[60,8],[60,12]],"row":[[60,15],[60,15],[60,9]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[90,12],[90,8]]}},{"d":"2024-10-11","n":"","e":{"chest_press":[[60,15],[60,15],[60,12]],"row":[[60,15],[60,15],[60,13]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,13],[110,8]]}},{"d":"2024-10-18","n":"","e":{"chest_press":[[60,15],[60,13],[60,10]],"row":[[60,15],[60,15],[60,13]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,13],[105,10]]}},{"d":"2024-10-25","n":"","e":{"chest_press":[[60,15],[60,15],[60,13]],"row":[[60,15],[60,15],[60,13]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,11],[110,9]]}},{"d":"2024-11-01","n":"","e":{"chest_press":[[60,15],[60,15],[60,12]],"row":[[60,15],[60,15],[60,13]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15],[110,12]]}},{"d":"2024-11-08","n":"","e":{"chest_press":[[65,12],[65,12],[65,10]],"row":[[65,12],[65,12],[65,10]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,15],[110,13]]}},{"d":"2024-11-15","n":"","e":{"chest_press":[[65,12],[65,12],[65,10]],"row":[[65,12],[65,12],[65,10]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[115,15],[115,15],[115,12]]}},{"d":"2024-11-22","n":"","e":{"chest_press":[[65,12],[65,12],[65,10]],"row":[[65,12],[65,12],[65,10]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,12],[110,12]]}},{"d":"2024-12-15","n":"","e":{"chest_press":[[60,15],[60,12],[60,10]],"row":[[60,15],[60,12],[60,11]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,12],[110,12]]}},{"d":"2024-12-20","n":"Row: Broken","e":{"chest_press":[[65,14],[60,14],[60,10]],"leg_press":[[250,15],[255,15],[260,15]],"torso_rotation":[[155,15],[160,15],[165,15]],"pull_down":[[110,15],[110,14],[110,15]]}},{"d":"2025-01-10","n":"","e":{"chest_press":[[60,17],[60,15],[60,9]],"row":[[60,18],[60,15],[60,10]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,11],[110,12],[110,15]]}},{"d":"2025-01-18","n":"","e":{"chest_press":[[60,17],[60,15],[60,12]],"row":[[60,18],[60,15],[60,15]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,15],[110,14]]}},{"d":"2025-01-25","n":"","e":{"chest_press":[[65,12],[65,13],[65,11]],"row":[[60,15],[60,17],[60,15]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,15],[110,11],[110,10]]}},{"d":"2025-02-01","n":"","e":{"chest_press":[[65,15],[65,15],[65,10]],"row":[[60,17],[60,17],[60,14]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,15],[110,11],[110,10]]}},{"d":"2025-02-08","n":"","e":{"chest_press":[[65,10],[65,15],[65,10]],"row":[[65,17],[65,15],[65,15]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,15],[110,11],[110,10]]}},{"d":"2025-03-01","n":"","e":{"chest_press":[[65,15],[65,12],[65,9]],"row":[[60,15],[60,13],[60,12]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,15],[110,11],[110,10]]}},{"d":"2025-03-15","n":"Tennis elbow and getting over a cold last two weeks","e":{"chest_press":[[60,15],[60,14],[60,10]],"row":[[60,15],[60,15],[60,12]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[115,7],[110,8],[110,9]]}},{"d":"2025-03-22","n":"","e":{"chest_press":[[60,12],[60,14],[60,10],[50,15]],"row":[[60,15],[60,15],[60,12]],"leg_press":[[250,18],[255,15],[260,15]],"torso_rotation":[[155,17],[160,15],[165,15]],"pull_down":[[110,11],[110,12],[110,11]]}},{"d":"2025-03-29","n":"Tennis elbow limits pull down","e":{"chest_press":[[65,14],[65,12],[65,9]],"row":[[60,15],[65,12],[65,12]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,11],[110,13],[110,9]]}},{"d":"2025-05-03","n":"Tennis elbow","e":{"chest_press":[[65,13],[65,12],[65,8]],"row":[[60,18],[65,12],[65,10]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,13],[110,7]]}},{"d":"2025-05-17","n":"Mild moderate tennis elbow","e":{"chest_press":[[65,15],[65,11],[65,10]],"row":[[70,15],[70,10],[70,7]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,12],[110,6]]}},{"d":"2025-05-24","n":"Mild tennis elbow","e":{"chest_press":[[65,15],[65,12],[65,9]],"row":[[70,15],[70,12],[70,10]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,12],[110,9],[110,8]]}},{"d":"2025-05-31","n":"","e":{"chest_press":[[70,15],[65,12],[65,9]],"row":[[75,15],[75,11],[75,10]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[115,12],[110,12],[110,10]]}},{"d":"2025-06-07","n":"Just ate right before","e":{"chest_press":[[70,12],[70,10]],"row":[[75,11],[75,6],[70,12]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[115,12],[115,12],[115,11]]}},{"d":"2025-06-14","n":"Slight elbow pain","e":{"chest_press":[[70,12],[70,12],[65,10]],"row":[[75,12],[75,9],[70,12]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[115,15],[115,15],[115,9]]}},{"d":"2025-06-21","n":"No elbow pain. Just completed coloniscopy so fluids off","e":{"chest_press":[[70,12],[70,10],[70,10]],"row":[[75,13],[75,11],[75,10]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[115,12],[115,9]]}},{"d":"2025-08-03","n":"One month break because Daryn didn't have tennis class","e":{"chest_press":[[70,10],[65,10],[65,9]],"row":[[70,15],[70,9],[70,9]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,12],[110,10]]}},{"d":"2025-09-23","n":"","e":{"chest_press":[[65,10],[60,13],[60,10]],"row":[[60,15],[60,12],[60,12]],"leg_press":[[255,15],[260,15],[265,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,9],[110,9]]}},{"d":"2025-09-30","n":"","e":{"chest_press":[[60,14],[60,13],[60,10]],"row":[[65,15],[65,15],[65,10]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,13],[110,11],[110,9]]}},{"d":"2025-10-07","n":"","e":{"chest_press":[[60,14],[60,10],[60,8]],"row":[[65,13],[65,10],[65,10]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,12],[110,10]]}},{"d":"2025-10-10","n":"","e":{"chest_press":[[60,15],[60,10],[60,10]],"row":[[65,15],[65,12],[65,11]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,12],[110,11],[110,10]]}},{"d":"2025-10-14","n":"","e":{"chest_press":[[60,15],[60,13],[65,8]],"row":[[65,15],[65,12],[65,7]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,12],[110,12]]}},{"d":"2025-10-21","n":"","e":{"chest_press":[[60,15],[60,13],[65,8]],"row":[[65,15],[65,15],[65,7]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,12],[110,12]]}},{"d":"2025-10-26","n":"","e":{"chest_press":[[65,14],[65,7],[60,11]],"row":[[65,15],[65,12],[65,8]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,15],[110,12],[115,3]]}},{"d":"2025-10-28","n":"","e":{"chest_press":[[60,15],[60,15],[65,12]],"row":[[65,15],[65,15],[70,15]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[110,15],[110,12],[115,3]],"vertical_traction":[[110,15],[120,12]]}},{"d":"2025-11-04","n":"","e":{"chest_press":[[60,15],[65,13],[65,12]],"row":[[65,15],[70,13]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[110,15],[115,12],[120,10]],"vertical_traction":[[110,15],[120,12]]}},{"d":"2025-11-21","n":"","e":{"chest_press":[[65,14],[65,12],[70,10]],"row":[[70,15],[70,14],[75,9]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[115,13],[120,10],[120,8]]}},{"d":"2025-12-02","n":"","e":{"chest_press":[[70,12],[70,12],[70,11]],"row":[[70,15],[70,13],[75,9]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[115,13],[120,11],[120,8]]}},{"d":"2025-12-04","n":"","e":{"chest_press":[[70,12],[75,7],[75,8]],"row":[[70,15],[70,12],[70,12]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[120,12],[120,11]]}},{"d":"2025-12-13","n":"Leg Press: R ankle hurts","e":{"chest_press":[[70,12],[70,8],[70,8]],"row":[[70,15],[70,12],[70,12]],"torso_rotation":[[160,15],[165,15],[170,15]]}},{"d":"2025-12-16","n":"Leg Press: R ankle hurts","e":{"chest_press":[[70,14],[70,12],[75,8]],"row":[[75,15],[75,13],[75,12]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[120,13],[120,13]]}},{"d":"2025-12-18","n":"Leg Press: R ankle hurts","e":{"chest_press":[[75,11],[75,10],[75,8]],"row":[[75,15],[75,13],[75,11]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[120,13],[125,9]]}},{"d":"2026-01-09","n":"","e":{"chest_press":[[75,12],[75,10],[75,9]],"row":[[75,15],[75,12],[75,11]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[160,15],[165,15],[170,15]],"pull_down":[[120,12],[125,9]]}},{"d":"2026-01-18","n":"","e":{"chest_press":[[75,12],[75,12],[80,9]],"row":[[75,15],[75,13],[75,11]],"leg_press":[[260,15],[265,15],[270,15]],"pull_down":[[120,14],[125,12],[125,12]]}},{"d":"2026-01-27","n":"","e":{"chest_press":[[80,10],[80,9]],"row":[[80,12],[75,13],[75,11]],"leg_press":[[260,20],[265,15],[270,15]],"torso_rotation":[[160,20],[165,15],[170,15]],"pull_down":[[120,14],[125,12],[125,12]]}},{"d":"2026-02-06","n":"Played 1.45 hours of tennis first | Leg Press: cramps","e":{"chest_press":[[80,10],[80,10],[80,7]],"row":[[80,12],[75,13],[75,9]],"leg_press":[[260,20],[265,15],[270,13]],"torso_rotation":[[160,20],[165,15]],"pull_down":[[125,10],[125,10]]}},{"d":"2026-02-10","n":"Played 1 hour tennis prior | Leg Press: cramps","e":{"chest_press":[[80,11],[80,10]],"row":[[80,15],[80,10]],"leg_press":[[260,20],[265,15],[270,13]],"torso_rotation":[[160,20],[165,15]],"pull_down":[[125,13],[125,10]]}},{"d":"2026-02-19","n":"Played 1 hour tennis prior","e":{"chest_press":[[85,7],[85,6]],"row":[[85,12],[85,8]],"torso_rotation":[[165,15],[170,15]],"pull_down":[[130,10],[130,6]]}},{"d":"2026-02-24","n":"","e":{"chest_press":[[85,7],[85,6]],"row":[[85,12],[85,8]],"torso_rotation":[[165,15],[170,15]]}},{"d":"2026-03-02","n":"","e":{"chest_press":[[85,7],[85,7]],"row":[[85,11]],"leg_press":[[260,20],[265,15],[270,15]],"torso_rotation":[[165,15],[170,15]],"pull_down":[[130,12],[130,12]]}},{"d":"2026-03-06","n":"","e":{"chest_press":[[85,9],[90,7],[90,6]],"row":[[85,13],[90,8],[90,6]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[165,15],[170,15]],"pull_down":[[130,12],[135,10]]}},{"d":"2026-03-09","n":"","e":{"chest_press":[[90,7],[90,6]],"row":[[90,12],[95,8]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[165,15],[170,15]],"pull_down":[[140,10],[145,8]]}},{"d":"2026-03-13","n":"","e":{"chest_press":[[90,7],[90,7],[95,4]],"row":[[95,10],[95,6]],"leg_press":[[260,15],[265,15],[270,15]],"torso_rotation":[[165,15],[170,15]],"pull_down":[[145,10],[145,10]]}},{"d":"2026-03-19","n":"","e":{"chest_press":[[90,8],[95,5]],"row":[[95,12],[100,8]],"leg_press":[[260,18],[265,18],[270,15]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[150,8],[150,7]]}},{"d":"2026-03-23","n":"","e":{"chest_press":[[90,4],[90,7],[90,6]],"row":[[100,7]],"leg_press":[[260,18],[265,18],[270,15]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[150,8],[150,7]]}},{"d":"2026-03-27","n":"","e":{"chest_press":[[90,4],[90,7],[90,6]],"row":[[100,10]]}},{"d":"2026-03-30","n":"","e":{"chest_press":[[90,7],[90,7],[95,4]],"row":[[100,10],[100,7]],"leg_press":[[260,20],[265,20],[270,20]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[150,9],[155,8]]}},{"d":"2026-04-06","n":"","e":{"chest_press":[[90,7],[90,7],[95,4]],"row":[[100,8],[100,7]],"leg_press":[[260,20],[265,20],[270,20]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[155,9],[155,8]]}},{"d":"2026-04-09","n":"Played 1 hour of tennis before","e":{"chest_press":[[90,9],[90,7]],"row":[[100,8],[100,5]],"leg_press":[[260,20],[265,20],[270,20]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[155,9],[155,8]]}},{"d":"2026-04-14","n":"Played 1 hour of tennis before","e":{"chest_press":[[90,9],[90,6]],"row":[[100,9],[100,7]],"leg_press":[[260,20],[265,20],[270,20]],"torso_rotation":[[165,15],[170,15],[175,15]],"pull_down":[[160,8],[160,7]]}},{"d":"2026-04-21","n":"","e":{"chest_press":[[90,9],[90,8]],"row":[[100,11],[100,7]],"leg_press":[[260,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,8],[160,7]]}},{"d":"2026-04-30","n":"","e":{"chest_press":[[95,5],[90,6]],"row":[[100,11],[100,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,9],[160,2]]}},{"d":"2026-05-08","n":"","e":{"chest_press":[[95,6],[90,7]],"row":[[100,10],[100,6]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,5],[160,7]]}},{"d":"2026-05-14","n":"","e":{"chest_press":[[95,5],[90,7]],"row":[[100,11],[100,9]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,5],[160,7]]}},{"d":"2026-05-22","n":"","e":{"chest_press":[[95,5],[90,6],[80,8]],"row":[[100,10],[100,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,5],[160,7]]}},{"d":"2026-05-28","n":"","e":{"chest_press":[[95,5],[90,6],[80,9]],"row":[[100,12],[100,6]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,18],[175,18]],"pull_down":[[160,7],[160,7]]}},{"d":"2026-06-04","n":"","e":{"chest_press":[[95,4],[90,6]],"row":[[100,8],[100,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[160,8],[160,5]]}},{"d":"2026-06-19","n":"","e":{"chest_press":[[90,5],[85,7]],"row":[[100,10],[100,9]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[160,6],[155,6]]}},{"d":"2026-06-22","n":"","e":{"chest_press":[[85,8],[85,7]],"row":[[100,10],[100,7]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[155,7]]}},{"d":"2026-07-09","n":"","e":{"chest_press":[[85,7],[85,8]],"row":[[100,10],[100,7]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[155,7],[155,6]]}},{"d":"2026-07-16","n":"","e":{"chest_press":[[85,8],[85,8],[80,9]],"row":[[100,10],[100,7]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[155,9],[155,7]]}},{"d":"2026-08-14","n":"","e":{"chest_press":[[80,10],[80,8]],"row":[[90,13],[90,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[150,7],[150,7]]}},{"d":"2026-08-21","n":"","e":{"chest_press":[[85,7],[80,8]],"row":[[90,11],[90,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[150,7],[150,7]]}},{"d":"2026-09-01","n":"","e":{"chest_press":[[85,7],[80,7]],"row":[[90,10],[90,10]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[150,7],[150,8]]}},{"d":"2026-09-04","n":"","e":{"chest_press":[[85,8],[80,7]],"row":[[90,12],[90,8]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[150,10],[150,9]]}},{"d":"2026-09-08","n":"","e":{"chest_press":[[85,9],[85,8]],"row":[[90,15],[90,11]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[155,9],[150,9]]}},{"d":"2026-09-10","n":"","e":{"chest_press":[[85,9],[85,8]],"row":[[90,12],[90,9]],"leg_press":[[265,20],[270,20]],"torso_rotation":[[170,20],[175,20]],"pull_down":[[155,9],[160,7]]}}]};
+
+
+/* ===== state ===== */
+const KEY='ironledger.v1';
+const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+let S, UI;
+
+function boot(hot){
+  let saved=null;
+  try{const raw=localStorage.getItem(KEY); if(raw) saved=JSON.parse(raw)}catch(e){}
+  if(saved&&saved.ex&&saved.s){S=saved}
+  else{
+    S={ex:SEED.exercises.map(e=>({...e})),s:{}};
+    SEED.sessions.forEach(x=>{S.s[x.d]={d:x.d,n:x.n||'',e:x.e}});
+  }
+  let ui=null; try{ui=JSON.parse(localStorage.getItem(KEY+'.ui')||'null')}catch(e){}
+  UI=Object.assign({tab:'log',open:null,date:todayKey(),range:'1y',metric:'vol',sel:S.ex[0].id,cloud:false},ui||{},hot||{});
+  if(!METRICS[UI.metric])UI.metric='vol';
+  if(!S.ex.some(e=>e.id===UI.sel))UI.sel=S.ex[0].id;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Storage full or blocked — export a backup','err')}}
+function saveUI(){try{localStorage.setItem(KEY+'.ui',JSON.stringify(UI))}catch(e){}}
+
+/* ===== helpers ===== */
+const vol=sets=>sets.reduce((a,[w,r])=>a+w*r,0);
+const nf=n=>n.toLocaleString('en-US');
+const kf=n=>n>=10000?(n/1000).toFixed(n>=100000?0:1)+'k':nf(n);
+const ex=id=>S.ex.find(e=>e.id===id);
+function sess(d){return S.s[d]||null}
+function sets(d,id){const x=sess(d);return (x&&x.e[id])?x.e[id]:[]}
+function ensure(d){if(!S.s[d])S.s[d]={d,n:'',e:{}};return S.s[d]}
+function fmtSets(ss){
+  let prev=null;
+  return ss.map(([w,r])=>{const s=(w===prev?'×'+r:w+'×'+r);prev=w;return s}).join(', ');
+}
+function history(id,before){
+  return Object.values(S.s).filter(x=>x.e[id]&&x.e[id].length&&(!before||x.d<before))
+    .sort((a,b)=>a.d<b.d?-1:1);
+}
+function shortDate(d){const[,m,dd]=d.split('-');return +m+'/'+ +dd}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function axDate(d){const p=d.split('-');return MON[+p[1]-1]+" '"+p[0].slice(2)}
+function longDate(d){const p=d.split('-').map(Number);
+  return new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
+
+/* carry-forward: next set's default weight & reps */
+function nextDefault(id){
+  const t=sets(UI.date,id);
+  if(t.length)return [t[t.length-1][0],t[t.length-1][1]];
+  const h=history(id,UI.date);
+  if(h.length){const last=h[h.length-1].e[id];return [last[0][0],last[0][1]]}
+  return [50,10];
+}
+
+/* ===== LOG ===== */
+function renderLog(){
+  const rows=S.ex.map(e=>{
+    const t=sets(UI.date,e.id), open=UI.open===e.id, v=vol(t);
+    let inner='';
+    if(open){
+      const h=history(e.id,UI.date).slice(-3).reverse();
+      const [dw,dr]=nextDefault(e.id);
+      inner=`<div class="expand">
+        <div class="settings">
+          <label><span class="k">Machine</span>
+          <input data-f="machine" data-id="${e.id}" value="${esc(e.machine)}"></label>
+          <label><span class="k">Setting</span>
+          <input data-f="settings" data-id="${e.id}" value="${esc(e.settings)}" placeholder="e.g. Seat 5"></label>
+        </div>
+        ${t.length?`<div class="setheads"><span class="a">Weight lb</span><span class="b"></span><span class="c">Reps</span><span class="d"></span></div>`:''}
+        ${t.map((st,i)=>`<div class="setrow">
+          <div class="stepper">
+            <button data-a="w-" data-id="${e.id}" data-i="${i}" aria-label="Less weight">−</button>
+            <input class="num" type="number" inputmode="numeric" data-f="w" data-id="${e.id}" data-i="${i}" value="${st[0]}" aria-label="Weight set ${i+1}">
+            <button data-a="w+" data-id="${e.id}" data-i="${i}" aria-label="More weight">+</button>
+          </div>
+          <span class="times">×</span>
+          <div class="stepper">
+            <button data-a="r-" data-id="${e.id}" data-i="${i}" aria-label="Fewer reps">−</button>
+            <input class="num" type="number" inputmode="numeric" data-f="r" data-id="${e.id}" data-i="${i}" value="${st[1]}" aria-label="Reps set ${i+1}">
+            <button data-a="r+" data-id="${e.id}" data-i="${i}" aria-label="More reps">+</button>
+          </div>
+          <button class="delset" data-a="del" data-id="${e.id}" data-i="${i}" aria-label="Delete set ${i+1}">✕</button>
+        </div>`).join('')}
+        <button class="addset" data-a="add" data-id="${e.id}">+ Add set <span class="hint">${dw}×${dr}</span></button>
+        ${h.length?`<div class="recent"><div class="rt">Last ${h.length} session${h.length>1?'s':''}</div>
+          ${h.map(x=>`<div class="r"><span class="d">${shortDate(x.d)}</span><span class="s">${fmtSets(x.e[e.id])}</span><span class="v">${nf(vol(x.e[e.id]))}</span></div>`).join('')}
+        </div>`:''}
+      </div>`;
+    }
+    return `<div class="ex${open?' open':''}">
+      <button class="exhead" data-a="toggle" data-id="${e.id}" aria-expanded="${open}">
+        <span class="chip ${e.line}"></span>
+        <span class="exname"><b>${esc(e.name)}</b><span class="sub">${esc(e.machine)}${e.settings?' · '+esc(e.settings):''}</span></span>
+        <span class="exsum ${t.length?'done':'empty'}">
+          <span class="v">${t.length?fmtSets(t):'—'}</span>
+          <span class="t">${t.length?nf(v)+' lb vol':'not logged'}</span>
+        </span>
+      </button>${inner}</div>`;
+  }).join('');
+
+  const day=sess(UI.date), dayVol=day?S.ex.reduce((a,e)=>a+vol(sets(UI.date,e.id)),0):0;
+  const nDone=S.ex.filter(e=>sets(UI.date,e.id).length).length;
+  return `<div class="exlist">${rows}</div>
+    <span class="lbl">Session notes</span>
+    <textarea class="note" id="noteIn" placeholder="Elbow, cramps, tennis beforehand, machine broken…">${esc(day?day.n:'')}</textarea>
+    <div class="stats card" style="margin-top:14px;border-radius:var(--r);overflow:hidden;grid-template-columns:repeat(2,1fr)">
+      <div class="stat"><span class="sv">${nDone}<span style="color:var(--muted);font-size:12px">/${S.ex.length}</span></span><span class="sk">Exercises done</span></div>
+      <div class="stat"><span class="sv">${nf(dayVol)}</span><span class="sk">Session volume (lb)</span></div>
+    </div>`;
+}
+
+/* ===== CHART ===== */
+const METRICS={
+  vol:{label:'Total volume',desc:'weight × reps summed across every set'},
+  perset:{label:'Per set',desc:'volume ÷ sets — comparable whether you did 2 sets or 3'},
+  topw:{label:'Top weight',desc:'heaviest weight touched in the session'}
+};
+function metricValue(ss,m){
+  if(m==='topw')return Math.max(...ss.map(s=>s[0]));
+  if(m==='perset')return Math.round(vol(ss)/ss.length);
+  return vol(ss);
+}
+function series(id,range,metric){
+  const m=metric||UI.metric||'vol';
+  const h=history(id,null);
+  let cut='';
+  if(range!=='all'){const d=new Date();d.setMonth(d.getMonth()-(range==='3m'?3:12));cut=d.toISOString().slice(0,10)}
+  return h.filter(x=>x.d>=cut).map(x=>({d:x.d,v:metricValue(x.e[id],m),n:x.n,s:x.e[id]}));
+}
+const W=340,H=186,PL=40,PR=8,PT=14,PB=30;
+function chart(pts){
+  if(pts.length<2)return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Not enough data"><text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--muted)" font-size="12" font-family="IBM Plex Sans">Not enough sessions in this range</text></svg>`;
+  const t=pts.map(p=>Date.parse(p.d)), t0=Math.min(...t), t1=Math.max(...t);
+  const {lo,hi,ticks}=scaleFor(pts);
+  const tf=Math.max(...ticks)>=10000?(v=>(v/1000).toFixed(v%1000?1:0)+'k'):nf;
+  const X=v=>PL+(t1===t0?0:(v-t0)/(t1-t0))*(W-PL-PR);
+  const Y=v=>PT+(1-(v-lo)/(hi-lo))*(H-PT-PB);
+  const P=pts.map((p,i)=>[X(t[i]),Y(p.v)]);
+  const line=P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const xt=[0,Math.floor(pts.length/2),pts.length-1].filter((v,i,a)=>a.indexOf(v)===i);
+  const showDots=pts.length<=40;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Total volume per session over time">
+    ${ticks.map(v=>`<line x1="${PL}" x2="${W-PR}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)" stroke-width="1"/>
+      <text x="${PL-6}" y="${(Y(v)+3.5).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="11" font-family="IBM Plex Mono">${tf(v)}</text>`).join('')}
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${showDots?P.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.6" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.6"/>`).join(''):''}
+    <circle cx="${P[P.length-1][0].toFixed(1)}" cy="${P[P.length-1][1].toFixed(1)}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>
+    ${pts.map((p,i)=>p.n?`<rect x="${(X(t[i])-1).toFixed(1)}" y="${H-PB+3}" width="2" height="5" fill="var(--muted)" opacity=".75"/>`:'').join('')}
+    ${xt.map(i=>`<text x="${clamp(X(t[i]),PL,W-PR).toFixed(1)}" y="${H-PB+20}" text-anchor="${i===0?'start':i===pts.length-1?'end':'middle'}" fill="var(--muted)" font-size="11" font-family="IBM Plex Mono">${axDate(pts[i].d)}</text>`).join('')}
+    <g id="cross" style="display:none"><line stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" y1="${PT}" y2="${H-PB}"/><circle r="5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/></g>
+  </svg>`;
+}
+function spark(pts){
+  if(pts.length<2)return `<svg viewBox="0 0 120 34"><text x="60" y="21" text-anchor="middle" fill="var(--muted)" font-size="9" font-family="IBM Plex Mono">no data</text></svg>`;
+  const vs=pts.map(p=>p.v),lo=Math.min(...vs),hi=Math.max(...vs),r=(hi-lo)||1;
+  const P=pts.map((p,i)=>[4+i/(pts.length-1)*112,30-(p.v-lo)/r*24]);
+  return `<svg viewBox="0 0 120 34" aria-hidden="true"><path d="${P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${P[P.length-1][0].toFixed(1)}" cy="${P[P.length-1][1].toFixed(1)}" r="2.4" fill="var(--accent)"/></svg>`;
+}
+/* one scale for the chart and its tooltip — tight baseline, nice tick values */
+function scaleFor(pts){
+  const vs=pts.map(p=>p.v);
+  let lo=Math.min(...vs), hi=Math.max(...vs);
+  const pad=(hi-lo)*.14||hi*.1||1;
+  lo=Math.max(0,lo-pad); hi=hi+pad;
+  const step=niceStep((hi-lo)/3.5);
+  const ticks=[];
+  for(let v=Math.ceil(lo/step)*step; v<=hi+1e-6; v+=step) ticks.push(Math.round(v));
+  return {lo,hi,step,ticks};
+}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x)));const n=x/p;return (n<=1.5?1:n<=3?2:n<=7?5:10)*p}
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function renderProgress(){
+  const e=ex(UI.sel), pts=series(UI.sel,UI.range);
+  const first=pts.length?pts[0].v:0, last=pts.length?pts[pts.length-1].v:0;
+  const best=pts.length?Math.max(...pts.map(p=>p.v)):0;
+  const chg=first?Math.round((last-first)/first*100):0;
+  const nSets=pts.length?pts[pts.length-1].s.length:0;
+  const M=METRICS[UI.metric]||METRICS.vol;
+  return `
+  <div class="chipsrow">
+    ${[['3m','3 months'],['1y','1 year'],['all','All time']].map(([k,l])=>
+      `<button class="pill" data-a="range" data-v="${k}" aria-pressed="${UI.range===k}">${l}</button>`).join('')}
+  </div>
+  <div class="chipsrow">
+    ${Object.entries(METRICS).map(([k,v])=>
+      `<button class="pill" data-a="metric" data-v="${k}" aria-pressed="${UI.metric===k}">${v.label}</button>`).join('')}
+  </div>
+  <div class="card chartcard">
+    <h2>${esc(e.name)}</h2>
+    <div class="cs">${M.label} per session · ${M.desc} · ${pts.length} session${pts.length===1?'':'s'}</div>
+    <div class="chartwrap" id="cw">${chart(pts)}<div class="tip" id="tip" style="display:none"></div></div>
+    <div class="stats">
+      <div class="stat"><span class="sv">${kf(last)}</span><span class="sk">Latest</span></div>
+      <div class="stat"><span class="sv">${kf(best)}</span><span class="sk">Best</span></div>
+      <div class="stat"><span class="sv">${nSets||'—'}</span><span class="sk">Sets last</span></div>
+      <div class="stat"><span class="sv ${chg>0?'up':chg<0?'down':''}">${chg>0?'+':''}${chg}%</span><span class="sk">Change</span></div>
+    </div>
+  </div>
+  <span class="lbl">All exercises · tap to chart</span>
+  <div class="smalls">
+    ${S.ex.map(x=>{const p=series(x.id,UI.range);const lv=p.length?p[p.length-1].v:0;
+      return `<button class="card sm" data-a="sel" data-v="${x.id}" aria-pressed="${UI.sel===x.id}">
+        <span class="smh"><span class="chip ${x.line}" style="height:16px;width:8px"></span><span class="smn">${esc(x.name)}</span></span>
+        <span class="smv">${p.length?nf(lv)+' lb · '+p.length+' sess':'no data'}</span>
+        ${spark(p)}</button>`}).join('')}
+  </div>`;
+}
+
+/* ===== DATA ===== */
+function toCSV(){
+  const rows=[['date','exercise','machine','setting','set','weight_lb','reps','volume','session_note']];
+  Object.values(S.s).sort((a,b)=>a.d<b.d?-1:1).forEach(x=>{
+    S.ex.forEach(e=>{(x.e[e.id]||[]).forEach(([w,r],i)=>{
+      rows.push([x.d,e.name,e.machine,e.settings,i+1,w,r,w*r,x.n||'']);
+    })});
+  });
+  return rows.map(r=>r.map(c=>{const s=String(c);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\n');
+}
+function renderData(){
+  const n=Object.keys(S.s).length, ns=Object.values(S.s).reduce((a,x)=>a+S.ex.reduce((b,e)=>b+(x.e[e.id]||[]).length,0),0);
+  const tv=Object.values(S.s).reduce((a,x)=>a+S.ex.reduce((b,e)=>b+vol(x.e[e.id]||[]),0),0);
+  return `
+  <div class="card sect">
+    <h3>Backup &amp; export</h3>
+    <p>${nf(n)} sessions · ${nf(ns)} sets · ${nf(tv)} lb lifetime volume. Your data lives in this phone's browser storage. Export now and then so a cleared browser can't take it with it.</p>
+    <div class="btnrow">
+      <button class="btn pri" data-a="csv">Export CSV</button>
+      <button class="btn" data-a="json">Export backup (JSON)</button>
+      <button class="btn" data-a="copy">Copy JSON</button>
+    </div>
+    <div class="status" id="st1"></div>
+  </div>
+  <div class="card sect">
+    <h3>Cloud copy</h3>
+    <p>Optional. Stores one encrypted-at-rest copy against your Claude account so a lost or wiped phone doesn't lose the log. Nothing syncs automatically; you press the button.</p>
+    <div class="btnrow">
+      <button class="btn" data-a="push">Save to cloud</button>
+      <button class="btn" data-a="pull">Restore from cloud</button>
+    </div>
+    <div class="status" id="st2"></div>
+  </div>
+  <div class="card sect">
+    <h3>Machines</h3>
+    <p>Add a machine as you expand. The colour is your gym's line marking.</p>
+    ${S.ex.map(e=>`<div class="exedit"><span class="chip ${e.line}"></span><span class="n">${esc(e.name)}</span><span class="m">${esc(e.machine)}${e.settings?' · '+esc(e.settings):''}</span><button class="x" data-a="rmex" data-v="${e.id}" aria-label="Remove ${esc(e.name)}">✕</button></div>`).join('')}
+    <div class="newex">
+      <input id="nxName" class="full" placeholder="Exercise name (e.g. Leg Curl)">
+      <input id="nxMach" placeholder="Machine (e.g. Blue 4)">
+      <select id="nxLine"><option value="blue">Blue line</option><option value="white">White line</option><option value="green">Green line</option></select>
+      <input id="nxSet" class="full" placeholder="Setting (e.g. Seat 5, back pad 3)">
+      <button class="btn pri full" data-a="addex">Add machine</button>
+    </div>
+    <div class="status" id="st3"></div>
+  </div>
+  <div class="card sect">
+    <h3>Restore from a backup file</h3>
+    <p>Paste a JSON backup here to replace everything currently stored. This is also how you move your log between the Claude-hosted copy and the offline home-screen copy: export from one, paste into the other. They keep separate storage and do not sync.</p>
+    <textarea class="ta" id="impTa" placeholder='{"ex":[…],"s":{…}}'></textarea>
+    <div class="btnrow" style="margin-top:9px"><button class="btn" data-a="import">Replace all data</button></div>
+    <div class="status" id="st4"></div>
+  </div>`;
+}
+
+/* ===== render ===== */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+  document.getElementById('dateIn').value=UI.date;
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.tab===UI.tab)));
+  const v=document.getElementById('view');
+  v.innerHTML=UI.tab==='log'?renderLog():UI.tab==='progress'?renderProgress():renderData();
+  if(UI.tab==='progress')bindChart();
+  saveUI();
+}
+function flash(msg,cls,el){const e=document.getElementById(el||'st1');if(!e)return;e.textContent=msg;e.className='status '+(cls||'');
+  clearTimeout(e._t);e._t=setTimeout(()=>{e.textContent='';e.className='status'},4200)}
+
+/* ===== chart interaction ===== */
+function bindChart(){
+  const wrap=document.getElementById('cw'); if(!wrap)return;
+  const svg=wrap.querySelector('svg'), tip=document.getElementById('tip'), cross=svg.querySelector('#cross');
+  if(!cross)return;
+  const pts=series(UI.sel,UI.range); if(pts.length<2)return;
+  const t=pts.map(p=>Date.parse(p.d)),t0=Math.min(...t),t1=Math.max(...t);
+  const move=ev=>{
+    const r=wrap.getBoundingClientRect();
+    const cx=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+    const ux=cx/r.width*W;
+    let bi=0,bd=1e9;
+    pts.forEach((p,i)=>{const px=PL+(t1===t0?0:(t[i]-t0)/(t1-t0))*(W-PL-PR);const d=Math.abs(px-ux);if(d<bd){bd=d;bi=i}});
+    const p=pts[bi];
+    const {lo,hi}=scaleFor(pts);
+    const px=PL+(t1===t0?0:(t[bi]-t0)/(t1-t0))*(W-PL-PR), py=PT+(1-(p.v-lo)/(hi-lo))*(H-PT-PB);
+    cross.style.display='';
+    cross.querySelector('line').setAttribute('x1',px);cross.querySelector('line').setAttribute('x2',px);
+    cross.querySelector('circle').setAttribute('cx',px);cross.querySelector('circle').setAttribute('cy',py);
+    tip.style.display='';
+    tip.innerHTML=`<div class="td">${longDate(p.d)}</div><div class="tv">${nf(p.v)} lb</div><div class="ts">${fmtSets(p.s)}</div>${p.n?`<div class="tn2">${esc(p.n)}</div>`:''}`;
+    const tw=tip.offsetWidth||140;
+    tip.style.left=clamp(px/W*r.width-tw/2,0,r.width-tw)+'px';
+    tip.style.top=Math.max(0,py/H*r.height-tip.offsetHeight-10)+'px';
+    if(ev.cancelable&&ev.touches)ev.preventDefault();
+  };
+  const off=()=>{cross.style.display='none';tip.style.display='none'};
+  wrap.addEventListener('pointermove',move);
+  wrap.addEventListener('pointerdown',move);
+  wrap.addEventListener('pointerleave',off);
+  wrap.addEventListener('touchmove',move,{passive:false});
+  wrap.addEventListener('touchend',off);
+}
+
+/* ===== events ===== */
+document.getElementById('dateIn').addEventListener('change',e=>{UI.date=e.target.value||todayKey();render()});
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{UI.tab=b.dataset.tab;render();window.scrollTo(0,0)}));
+
+document.getElementById('view').addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-a]'); if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id,i=+b.dataset.i,v=b.dataset.v;
+  if(a==='toggle'){UI.open=UI.open===id?null:id;render();return}
+  if(a==='add'){const[w,r]=nextDefault(id);const s=ensure(UI.date);(s.e[id]=s.e[id]||[]).push([w,r]);save();render();return}
+  if(a==='del'){const s=ensure(UI.date);s.e[id].splice(i,1);if(!s.e[id].length)delete s.e[id];save();render();return}
+  if(a==='w+'||a==='w-'){const s=ensure(UI.date);s.e[id][i][0]=Math.max(0,s.e[id][i][0]+(a==='w+'?5:-5));save();render();return}
+  if(a==='r+'||a==='r-'){const s=ensure(UI.date);s.e[id][i][1]=Math.max(0,s.e[id][i][1]+(a==='r+'?1:-1));save();render();return}
+  if(a==='range'){UI.range=v;render();return}
+  if(a==='metric'){UI.metric=v;render();return}
+  if(a==='sel'){UI.sel=v;render();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(a==='csv'){doSave('strength-log-'+todayKey()+'.csv',toCSV());return}
+  if(a==='json'){doSave('strength-log-backup-'+todayKey()+'.json',JSON.stringify(S));return}
+  if(a==='copy'){navigator.clipboard?.writeText(JSON.stringify(S)).then(()=>flash('Backup JSON copied — paste it into an email to yourself','ok','st1'),()=>flash('Copy blocked by the browser','err','st1'));return}
+  if(a==='push'){cloudPush();return}
+  if(a==='pull'){cloudPull();return}
+  if(a==='rmex'){const e=ex(v);if(!e)return;S.ex=S.ex.filter(x=>x.id!==v);if(UI.sel===v)UI.sel=S.ex[0]?.id;save();render();flash(e.name+' removed from the list. Its history is still in your backups.','','st3');return}
+  if(a==='addex'){addEx();return}
+  if(a==='import'){doImport();return}
+});
+document.getElementById('view').addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='noteIn'){ensure(UI.date).n=t.value;save();return}
+  const f=t.dataset.f; if(!f)return;
+  if(f==='machine'||f==='settings'){const e=ex(t.dataset.id);e[f]=t.value;
+    if(f==='machine'){const w=t.value.trim().split(/\s+/)[0].toLowerCase();if(['blue','white','green'].includes(w))e.line=w}
+    save();return}
+  if(f==='w'||f==='r'){const s=ensure(UI.date),i=+t.dataset.i;
+    if(!s.e[t.dataset.id]||!s.e[t.dataset.id][i])return;
+    s.e[t.dataset.id][i][f==='w'?0:1]=Math.max(0,+t.value||0);save();return}
+});
+document.getElementById('view').addEventListener('focusout',ev=>{
+  if(ev.target.dataset?.f==='w'||ev.target.dataset?.f==='r'){render()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save();saveUI()}});
+window.addEventListener('pagehide',()=>{save();saveUI()});
+
+function addEx(){
+  const name=document.getElementById('nxName').value.trim();
+  if(!name)return flash('Give the machine a name first','err','st3');
+  const mach=document.getElementById('nxMach').value.trim()||'—';
+  const line=document.getElementById('nxLine').value;
+  const st=document.getElementById('nxSet').value.trim();
+  let id=name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||'ex';
+  while(ex(id))id+='_2';
+  S.ex.push({id,name,machine:mach,settings:st,line});
+  save();render();flash(name+' added','ok','st3');
+}
+function doImport(){
+  const raw=document.getElementById('impTa').value.trim();
+  if(!raw)return flash('Paste a backup first','err','st4');
+  try{const o=JSON.parse(raw);
+    if(!o.ex||!o.s)throw 0;
+    S=o;save();UI.open=null;UI.sel=S.ex[0].id;render();flash('Restored '+Object.keys(S.s).length+' sessions','ok','st4');
+  }catch(e){flash('That is not a valid Strength Log backup','err','st4')}
+}
+async function doSave(filename,data){
+  const dl=await claude.use('downloads');
+  if(!dl)return flash('Saving files is not available here — use Copy JSON instead','err','st1');
+  try{await dl.save({filename,data});flash('Saved '+filename,'ok','st1')}
+  catch(e){flash(e.code==='declined'?'Save cancelled':'Could not save: '+(e.message||e.code),'err','st1')}
+}
+async function cloudPush(){
+  flash('Saving…','','st2');
+  const db=await claude.use('db');
+  if(!db)return flash('Cloud copy is not available in this view','err','st2');
+  try{await db.doc('ledger/backup').set({payload:JSON.stringify(S),at:new Date().toISOString()});
+    flash('Saved to cloud · '+new Date().toLocaleString(),'ok','st2')}
+  catch(e){flash('Could not save: '+(e.message||e.code),'err','st2')}
+}
+async function cloudPull(){
+  flash('Loading…','','st2');
+  const db=await claude.use('db');
+  if(!db)return flash('Cloud copy is not available in this view','err','st2');
+  try{const snap=await db.doc('ledger/backup').get();
+    if(!snap.exists)return flash('No cloud copy saved yet','err','st2');
+    const d=snap.data();
+    if(!d||!d.payload)return flash('No cloud copy saved yet','err','st2');
+    S=JSON.parse(d.payload);save();UI.open=null;render();
+    flash('Restored '+Object.keys(S.s).length+' sessions from '+new Date(d.at).toLocaleDateString(),'ok','st2')}
+  catch(e){flash('Could not load: '+(e.message||e.code),'err','st2')}
+}
+
+/* ===== connectivity badge ===== */
+function netBadge(){const el=document.getElementById('offl');if(el)el.hidden=navigator.onLine}
+addEventListener('online',netBadge);addEventListener('offline',netBadge);
+
+/* ===== start ===== */
+const start=h=>{boot(h);render();netBadge()};
+window.claude?.hot?.snapshot?.(()=>UI);
+if(window.claude?.hot?.ready)window.claude.hot.ready(start); else start(window.claude?.hot?.data??null);
+</script>
+
+<script>
+/* Offline start. isSecureContext covers https and localhost; registration
+   failure is logged and ignored — the app must still run without it. */
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .catch(err => console.warn('Offline cache unavailable:', err));
+  });
+}
+</script>
+</body>
+</html>
