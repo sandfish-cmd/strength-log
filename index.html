@@ -304,13 +304,13 @@ function renderLog(){
         ${t.map((st,i)=>`<div class="setrow">
           <div class="stepper">
             <button data-a="w-" data-id="${e.id}" data-i="${i}" aria-label="Less weight">−</button>
-            <input class="num" type="number" inputmode="numeric" data-f="w" data-id="${e.id}" data-i="${i}" value="${st[0]}" aria-label="Weight set ${i+1}">
+            <input class="num" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" data-f="w" data-id="${e.id}" data-i="${i}" value="${st[0]}" aria-label="Weight set ${i+1}">
             <button data-a="w+" data-id="${e.id}" data-i="${i}" aria-label="More weight">+</button>
           </div>
           <span class="times">×</span>
           <div class="stepper">
             <button data-a="r-" data-id="${e.id}" data-i="${i}" aria-label="Fewer reps">−</button>
-            <input class="num" type="number" inputmode="numeric" data-f="r" data-id="${e.id}" data-i="${i}" value="${st[1]}" aria-label="Reps set ${i+1}">
+            <input class="num" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" data-f="r" data-id="${e.id}" data-i="${i}" value="${st[1]}" aria-label="Reps set ${i+1}">
             <button data-a="r+" data-id="${e.id}" data-i="${i}" aria-label="More reps">+</button>
           </div>
           <button class="delset" data-a="del" data-id="${e.id}" data-i="${i}" aria-label="Delete set ${i+1}">✕</button>
@@ -496,6 +496,18 @@ function renderData(){
   </div>`;
 }
 
+/* Update one collapsed row's summary in place, without rebuilding the DOM
+   under the field being typed into. */
+function patchSummary(id){
+  const head=document.querySelector('.exhead[data-id="'+id+'"]');
+  if(!head)return;
+  const t=sets(UI.date,id), sum=head.querySelector('.exsum');
+  if(!sum)return;
+  sum.className='exsum '+(t.length?'done':'empty');
+  sum.querySelector('.v').textContent=t.length?fmtSets(t):'\u2014';
+  sum.querySelector('.t').textContent=t.length?nf(vol(t))+' lb vol':'not logged';
+}
+
 /* ===== render ===== */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
@@ -544,6 +556,7 @@ function bindChart(){
 }
 
 /* ===== events ===== */
+const VIEW=document.getElementById('view');
 document.getElementById('dateIn').addEventListener('change',e=>{UI.date=e.target.value||todayKey();render()});
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{UI.tab=b.dataset.tab;render();window.scrollTo(0,0)}));
 
@@ -574,12 +587,40 @@ document.getElementById('view').addEventListener('input',ev=>{
   if(f==='machine'||f==='settings'){const e=ex(t.dataset.id);e[f]=t.value;
     if(f==='machine'){const w=t.value.trim().split(/\s+/)[0].toLowerCase();if(['blue','white','green'].includes(w))e.line=w}
     save();return}
-  if(f==='w'||f==='r'){const s=ensure(UI.date),i=+t.dataset.i;
+  if(f==='w'||f==='r'){
+    const clean=t.value.replace(/[^0-9]/g,'').slice(0,4);
+    if(clean!==t.value)t.value=clean;
+    t.dataset.fresh='';
+    const s=ensure(UI.date),i=+t.dataset.i;
     if(!s.e[t.dataset.id]||!s.e[t.dataset.id][i])return;
-    s.e[t.dataset.id][i][f==='w'?0:1]=Math.max(0,+t.value||0);save();return}
+    s.e[t.dataset.id][i][f==='w'?0:1]=Math.max(0,+clean||0);
+    patchSummary(t.dataset.id);save();return}
 });
-document.getElementById('view').addEventListener('focusout',ev=>{
-  if(ev.target.dataset?.f==='w'||ev.target.dataset?.f==='r'){render()}
+/* Tapping a weight or rep number selects it, so typing replaces the value
+   instead of appending to it. iOS drops the caret in after focus fires, so the
+   selection is reapplied on the next tick and the next frame; the `fresh` flag
+   means a deliberate SECOND tap still places a caret for editing one digit. */
+const isNumField=t=>!!t&&(t.dataset?.f==='w'||t.dataset?.f==='r');
+function selectAll(el){try{el.select();el.setSelectionRange(0,el.value.length)}catch(e){}}
+VIEW.addEventListener('focusin',ev=>{
+  const t=ev.target; if(!isNumField(t))return;
+  t.dataset.fresh='1'; selectAll(t);
+  setTimeout(()=>{if(t.dataset.fresh==='1')selectAll(t)},0);
+  requestAnimationFrame(()=>{if(t.dataset.fresh==='1')selectAll(t)});
+});
+VIEW.addEventListener('click',ev=>{
+  const t=ev.target; if(!isNumField(t))return;
+  if(t.dataset.fresh==='1'){selectAll(t);t.dataset.fresh=''}
+});
+/* Re-render only once focus has genuinely left the set rows. Re-rendering on
+   every blur tore out the field you were tabbing to and dismissed the keyboard. */
+VIEW.addEventListener('focusout',ev=>{
+  if(!isNumField(ev.target))return;
+  setTimeout(()=>{
+    const a=document.activeElement;
+    if(a&&a!==document.body&&VIEW.contains(a))return;
+    render();
+  },0);
 });
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();saveUI()}});
 window.addEventListener('pagehide',()=>{save();saveUI()});
