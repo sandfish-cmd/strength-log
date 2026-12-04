@@ -460,10 +460,13 @@ function renderData(){
     <p>${nf(n)} sessions · ${nf(ns)} sets · ${nf(tv)} lb lifetime volume. Your data lives in this phone's browser storage. Export now and then so a cleared browser can't take it with it.</p>
     <div class="btnrow">
       <button class="btn pri" data-a="csv">Export CSV</button>
-      <button class="btn" data-a="json">Export backup (JSON)</button>
+      <button class="btn pri" data-a="json">Export JSON</button>
+      <button class="btn" data-a="copycsv">Copy CSV</button>
       <button class="btn" data-a="copy">Copy JSON</button>
     </div>
     <div class="status" id="st1"></div>
+    <textarea class="ta" id="outTa" hidden readonly aria-label="Exported data"></textarea>
+    <p style="margin:10px 0 0;font-size:12.5px">Saving to a file here: <b>${CAP.resolved?(CAP.downloads?'available':(IS_ARTIFACT?'not available in this view':'normal browser download')):'checking\u2026'}</b>. The Copy buttons always work \u2014 paste into Mail or Notes.</p>
   </div>
   <div class="card sect">
     <h3>Cloud copy</h3>
@@ -571,9 +574,10 @@ document.getElementById('view').addEventListener('click',ev=>{
   if(a==='range'){UI.range=v;render();return}
   if(a==='metric'){UI.metric=v;render();return}
   if(a==='sel'){UI.sel=v;render();window.scrollTo({top:0,behavior:'smooth'});return}
-  if(a==='csv'){doSave('strength-log-'+todayKey()+'.csv',toCSV());return}
-  if(a==='json'){doSave('strength-log-backup-'+todayKey()+'.json',JSON.stringify(S));return}
-  if(a==='copy'){navigator.clipboard?.writeText(JSON.stringify(S)).then(()=>flash('Backup JSON copied — paste it into an email to yourself','ok','st1'),()=>flash('Copy blocked by the browser','err','st1'));return}
+  if(a==='csv'){doSave('strength-log-'+todayKey()+'.csv',toCSV(),'text/csv','CSV');return}
+  if(a==='json'){doSave('strength-log-backup-'+todayKey()+'.json',JSON.stringify(S),'application/json','Backup JSON');return}
+  if(a==='copycsv'){copyOut(toCSV(),'CSV');return}
+  if(a==='copy'){copyOut(JSON.stringify(S),'Backup JSON');return}
   if(a==='push'){cloudPush();return}
   if(a==='pull'){cloudPull();return}
   if(a==='rmex'){const e=ex(v);if(!e)return;S.ex=S.ex.filter(x=>x.id!==v);if(UI.sel===v)UI.sel=S.ex[0]?.id;save();render();flash(e.name+' removed from the list. Its history is still in your backups.','','st3');return}
@@ -644,11 +648,62 @@ function doImport(){
     S=o;save();UI.open=null;UI.sel=S.ex[0].id;render();flash('Restored '+Object.keys(S.s).length+' sessions','ok','st4');
   }catch(e){flash('That is not a valid Strength Log backup','err','st4')}
 }
-async function doSave(filename,data){
-  const dl=await claude.use('downloads');
-  if(!dl)return flash('Saving files is not available here — use Copy JSON instead','err','st1');
-  try{await dl.save({filename,data});flash('Saved '+filename,'ok','st1')}
-  catch(e){flash(e.code==='declined'?'Save cancelled':'Could not save: '+(e.message||e.code),'err','st1')}
+/* True only on the Claude-hosted copy, where the page is sandboxed and an
+   <a download> is inert. The GitHub Pages copy has no `claude` object at all. */
+const IS_ARTIFACT=(typeof claude!=='undefined')&&!!(claude&&claude.use);
+const CAP={downloads:null,db:null,resolved:false};
+async function resolveCaps(){
+  if(IS_ARTIFACT){
+    try{CAP.downloads=await claude.use('downloads')}catch(e){}
+    try{CAP.db=await claude.use('db')}catch(e){}
+  }
+  CAP.resolved=true;
+  if(UI&&UI.tab==='data')render();
+}
+
+/* Put the text somewhere it can always be retrieved by hand, and try the
+   clipboard. This is the backstop that must never fail. */
+function copyOut(data,label){
+  const ta=document.getElementById('outTa');
+  if(ta){ta.hidden=false;ta.value=data}
+  const ok=()=>flash(label+' copied — paste it into an email to yourself','ok','st1');
+  const no=()=>{flash('Select the text below and copy it by hand','err','st1');
+    if(ta){ta.focus();try{ta.setSelectionRange(0,data.length)}catch(e){}}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(data).then(ok,no);
+  else no();
+}
+
+/* An ordinary browser download — works on the GitHub Pages copy, inert inside
+   the artifact sandbox, so it is only attempted off-artifact. */
+function blobDownload(filename,data,mime){
+  try{
+    const b=new Blob([data],{type:mime||'text/plain;charset=utf-8'});
+    const u=URL.createObjectURL(b);
+    const a=document.createElement('a');
+    a.href=u;a.download=filename;a.rel='noopener';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),8000);
+    return true;
+  }catch(e){return false}
+}
+
+/* Called straight from the click handler — no await before save(). */
+function doSave(filename,data,mime,label){
+  if(CAP.downloads){
+    let pr;
+    try{pr=CAP.downloads.save({filename,data})}
+    catch(e){return copyOut(data,label)}
+    pr.then(()=>flash('Saved '+filename,'ok','st1'))
+      .catch(e=>{
+        const c=(e&&e.code)||'';
+        if(c==='declined')return flash('Save cancelled','','st1');
+        flash('Could not save a file ('+(c||'unknown')+') — copied instead','err','st1');
+        copyOut(data,label);
+      });
+    return;
+  }
+  if(!IS_ARTIFACT&&blobDownload(filename,data,mime))return flash('Saved '+filename,'ok','st1');
+  copyOut(data,label);
 }
 async function cloudPush(){
   flash('Saving…','','st2');
@@ -676,7 +731,7 @@ function netBadge(){const el=document.getElementById('offl');if(el)el.hidden=nav
 addEventListener('online',netBadge);addEventListener('offline',netBadge);
 
 /* ===== start ===== */
-const start=h=>{boot(h);render();netBadge()};
+const start=h=>{boot(h);render();netBadge();resolveCaps()};
 window.claude?.hot?.snapshot?.(()=>UI);
 if(window.claude?.hot?.ready)window.claude.hot.ready(start); else start(window.claude?.hot?.data??null);
 </script>
