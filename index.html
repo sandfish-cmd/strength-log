@@ -235,7 +235,7 @@ const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blu
 
 /* ===== state ===== */
 const KEY='ironledger.v1';
-const BUILD='8 \u00b7 4 Dec 2026';
+const BUILD='9 \u00b7 4 Dec 2026';
 const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let S, UI;
 
@@ -247,8 +247,25 @@ function boot(hot){
     S={ex:SEED.exercises.map(e=>({...e})),s:{}};
     SEED.sessions.forEach(x=>{S.s[x.d]={d:x.d,n:x.n||'',e:x.e}});
   }
+  /* One-time backfill. Only dates from the first myo session onward are
+     considered, so nothing in the straight-set history can be relabelled. */
+  if(S.v!==2){
+    Object.values(S.s).forEach(x=>{
+      if(!x||x.d<'2026-11-30'||x.m)return;
+      const m={};
+      Object.keys(x.e||{}).forEach(id=>{
+        const ss=x.e[id];
+        if(!ss||ss.length<2)return;
+        const aw=ss[0][0],ar=ss[0][1],lim=Math.max(2,Math.ceil(ar*0.5));
+        if(ss.slice(1).every(st=>st[1]<=lim&&st[0]<=aw))m[id]=1;
+      });
+      if(Object.keys(m).length)x.m=m;
+    });
+    S.v=2;save();
+  }
   let ui=null; try{ui=JSON.parse(localStorage.getItem(KEY+'.ui')||'null')}catch(e){}
   UI=Object.assign({tab:'log',open:null,date:todayKey(),range:'1y',metric:'vol',sel:S.ex[0].id,cloud:false},ui||{},hot||{});
+  if(UI.metric==='perset')UI.metric='percluster';
   if(!METRICS[UI.metric])UI.metric='vol';
   if(!S.ex.some(e=>e.id===UI.sel))UI.sel=S.ex[0].id;
 }
@@ -263,9 +280,36 @@ const ex=id=>S.ex.find(e=>e.id===id);
 function sess(d){return S.s[d]||null}
 function sets(d,id){const x=sess(d);return (x&&x.e[id])?x.e[id]:[]}
 function ensure(d){if(!S.s[d])S.s[d]={d,n:'',e:{}};return S.s[d]}
-function fmtSets(ss){
+/* ---- myo-rep clusters ---------------------------------------------------
+   A cluster is one activation set plus the short mini-sets that extend it.
+   This is NOT inferred from the numbers alone. Tested against all 123 logged
+   sessions: a rep-ratio rule loose enough to catch every myo entry also
+   mislabels ~5% of the 2024 straight-set history, because a hard straight set
+   and a myo cluster are indistinguishable once written down. So each entry
+   carries an explicit flag, and the ratio rule only subdivides entries that
+   are already marked as myo. */
+function isMyo(d,id){const x=sess(d);return !!(x&&x.m&&x.m[id])}
+function setMyo(d,id,v){const s=ensure(d);s.m=s.m||{};if(v)s.m[id]=1;else delete s.m[id]}
+function clusters(ss,myo){
+  if(!myo)return ss.map(s=>[s]);
+  const out=[];let cur=null;
+  for(const st of ss){
+    if(cur){
+      const aw=cur[0][0],ar=cur[0][1];
+      if(st[1]<=Math.max(2,Math.ceil(ar*0.5))&&st[0]<=aw){cur.push(st);continue}
+    }
+    cur=[st];out.push(cur);
+  }
+  return out;
+}
+/* "85×9, ×8" for straight sets; "80×14+5+4+4+4+2" for one myo cluster. */
+function fmtSets(ss,myo){
   let prev=null;
-  return ss.map(([w,r])=>{const s=(w===prev?'×'+r:w+'×'+r);prev=w;return s}).join(', ');
+  return clusters(ss,myo).map(c=>c.map((st,i)=>{
+    const w=st[0],r=st[1];
+    const tok=i===0?(w===prev?'×'+r:w+'×'+r):'+'+(w===prev?r:w+'×'+r);
+    prev=w;return tok;
+  }).join('')).join(', ');
 }
 function history(id,before){
   return Object.values(S.s).filter(x=>x.e[id]&&x.e[id].length&&(!before||x.d<before))
@@ -289,7 +333,7 @@ function nextDefault(id){
 /* ===== LOG ===== */
 function renderLog(){
   const rows=S.ex.map(e=>{
-    const t=sets(UI.date,e.id), open=UI.open===e.id, v=vol(t);
+    const t=sets(UI.date,e.id), open=UI.open===e.id, v=vol(t), myoNow=isMyo(UI.date,e.id);
     let inner='';
     if(open){
       const h=history(e.id,UI.date).slice(-3).reverse();
@@ -300,6 +344,10 @@ function renderLog(){
           <input data-f="machine" data-id="${e.id}" value="${esc(e.machine)}"></label>
           <label><span class="k">Setting</span>
           <input data-f="settings" data-id="${e.id}" value="${esc(e.settings)}" placeholder="e.g. Seat 5"></label>
+        </div>
+        <div class="chipsrow" style="margin:0">
+          <button class="pill" data-a="mode" data-id="${e.id}" data-v="0" aria-pressed="${!myoNow}">Straight sets</button>
+          <button class="pill" data-a="mode" data-id="${e.id}" data-v="1" aria-pressed="${myoNow}">Myo reps</button>
         </div>
         ${t.length?`<div class="setheads"><span class="a">Weight lb</span><span class="b"></span><span class="c">Reps</span><span class="d"></span></div>`:''}
         ${t.map((st,i)=>`<div class="setrow">
@@ -318,7 +366,7 @@ function renderLog(){
         </div>`).join('')}
         <button class="addset" data-a="add" data-id="${e.id}">+ Add set <span class="hint">${dw}×${dr}</span></button>
         ${h.length?`<div class="recent"><div class="rt">Last ${h.length} session${h.length>1?'s':''}</div>
-          ${h.map(x=>`<div class="r"><span class="d">${shortDate(x.d)}</span><span class="s">${fmtSets(x.e[e.id])}</span><span class="v">${nf(vol(x.e[e.id]))}</span></div>`).join('')}
+          ${h.map(x=>`<div class="r"><span class="d">${shortDate(x.d)}</span><span class="s">${fmtSets(x.e[e.id],!!(x.m&&x.m[e.id]))}</span><span class="v">${nf(vol(x.e[e.id]))}</span></div>`).join('')}
         </div>`:''}
       </div>`;
     }
@@ -327,7 +375,7 @@ function renderLog(){
         <span class="chip ${e.line}"></span>
         <span class="exname"><b>${esc(e.name)}</b><span class="sub">${esc(e.machine)}${e.settings?' · '+esc(e.settings):''}</span></span>
         <span class="exsum ${t.length?'done':'empty'}">
-          <span class="v">${t.length?fmtSets(t):'—'}</span>
+          <span class="v">${t.length?fmtSets(t,myoNow):'—'}</span>
           <span class="t">${t.length?nf(v)+' lb vol':'not logged'}</span>
         </span>
       </button>${inner}</div>`;
@@ -347,12 +395,14 @@ function renderLog(){
 /* ===== CHART ===== */
 const METRICS={
   vol:{label:'Total volume',desc:'weight × reps summed across every set'},
-  perset:{label:'Per set',desc:'volume ÷ sets — comparable whether you did 2 sets or 3'},
+  percluster:{label:'Per cluster',desc:'volume ÷ efforts — a myo cluster counts as one effort, so straight sets and myo reps stay comparable'},
+  topset:{label:'Top set',desc:'the biggest single set — your activation set under myo reps'},
   topw:{label:'Top weight',desc:'heaviest weight touched in the session'}
 };
-function metricValue(ss,m){
+function metricValue(ss,m,myo){
   if(m==='topw')return Math.max(...ss.map(s=>s[0]));
-  if(m==='perset')return Math.round(vol(ss)/ss.length);
+  if(m==='topset')return Math.max(...ss.map(s=>s[0]*s[1]));
+  if(m==='percluster')return Math.round(vol(ss)/clusters(ss,myo).length);
   return vol(ss);
 }
 function series(id,range,metric){
@@ -360,7 +410,8 @@ function series(id,range,metric){
   const h=history(id,null);
   let cut='';
   if(range!=='all'){const d=new Date();d.setMonth(d.getMonth()-(range==='3m'?3:12));cut=d.toISOString().slice(0,10)}
-  return h.filter(x=>x.d>=cut).map(x=>({d:x.d,v:metricValue(x.e[id],m),n:x.n,s:x.e[id]}));
+  return h.filter(x=>x.d>=cut).map(x=>{const my=!!(x.m&&x.m[id]);
+    return {d:x.d,v:metricValue(x.e[id],m,my),n:x.n,s:x.e[id],myo:my}});
 }
 const W=340,H=186,PL=40,PR=8,PT=14,PB=30;
 function chart(pts){
@@ -410,7 +461,8 @@ function renderProgress(){
   const first=pts.length?pts[0].v:0, last=pts.length?pts[pts.length-1].v:0;
   const best=pts.length?Math.max(...pts.map(p=>p.v)):0;
   const chg=first?Math.round((last-first)/first*100):0;
-  const nSets=pts.length?pts[pts.length-1].s.length:0;
+  const lastPt=pts.length?pts[pts.length-1]:null;
+  const nClusters=lastPt?clusters(lastPt.s,lastPt.myo).length:0;
   const M=METRICS[UI.metric]||METRICS.vol;
   return `
   <div class="chipsrow">
@@ -423,12 +475,12 @@ function renderProgress(){
   </div>
   <div class="card chartcard">
     <h2>${esc(e.name)}</h2>
-    <div class="cs">${M.label} per session · ${M.desc} · ${pts.length} session${pts.length===1?'':'s'}</div>
+    <div class="cs">${M.label} · ${M.desc} · ${pts.length} session${pts.length===1?'':'s'}</div>
     <div class="chartwrap" id="cw">${chart(pts)}<div class="tip" id="tip" style="display:none"></div></div>
     <div class="stats">
       <div class="stat"><span class="sv">${kf(last)}</span><span class="sk">Latest</span></div>
       <div class="stat"><span class="sv">${kf(best)}</span><span class="sk">Best</span></div>
-      <div class="stat"><span class="sv">${nSets||'—'}</span><span class="sk">Sets last</span></div>
+      <div class="stat"><span class="sv">${nClusters||'—'}</span><span class="sk">Efforts last</span></div>
       <div class="stat"><span class="sv ${chg>0?'up':chg<0?'down':''}">${chg>0?'+':''}${chg}%</span><span class="sk">Change</span></div>
     </div>
   </div>
@@ -509,7 +561,7 @@ function patchSummary(id){
   const t=sets(UI.date,id), sum=head.querySelector('.exsum');
   if(!sum)return;
   sum.className='exsum '+(t.length?'done':'empty');
-  sum.querySelector('.v').textContent=t.length?fmtSets(t):'\u2014';
+  sum.querySelector('.v').textContent=t.length?fmtSets(t,isMyo(UI.date,id)):'\u2014';
   sum.querySelector('.t').textContent=t.length?nf(vol(t))+' lb vol':'not logged';
 }
 
@@ -546,7 +598,7 @@ function bindChart(){
     cross.querySelector('line').setAttribute('x1',px);cross.querySelector('line').setAttribute('x2',px);
     cross.querySelector('circle').setAttribute('cx',px);cross.querySelector('circle').setAttribute('cy',py);
     tip.style.display='';
-    tip.innerHTML=`<div class="td">${longDate(p.d)}</div><div class="tv">${nf(p.v)} lb</div><div class="ts">${fmtSets(p.s)}</div>${p.n?`<div class="tn2">${esc(p.n)}</div>`:''}`;
+    tip.innerHTML=`<div class="td">${longDate(p.d)}${p.myo?' \u00b7 myo':''}</div><div class="tv">${nf(p.v)} lb</div><div class="ts">${fmtSets(p.s,p.myo)}</div>${p.n?`<div class="tn2">${esc(p.n)}</div>`:''}`;
     const tw=tip.offsetWidth||140;
     tip.style.left=clamp(px/W*r.width-tw/2,0,r.width-tw)+'px';
     tip.style.top=Math.max(0,py/H*r.height-tip.offsetHeight-10)+'px';
@@ -569,7 +621,11 @@ document.getElementById('view').addEventListener('click',ev=>{
   const b=ev.target.closest('[data-a]'); if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,i=+b.dataset.i,v=b.dataset.v;
   if(a==='toggle'){UI.open=UI.open===id?null:id;render();return}
-  if(a==='add'){const[w,r]=nextDefault(id);const s=ensure(UI.date);(s.e[id]=s.e[id]||[]).push([w,r]);save();render();return}
+  if(a==='mode'){setMyo(UI.date,id,v==='1');save();render();return}
+  if(a==='add'){const s=ensure(UI.date);
+    if(!s.e[id]||!s.e[id].length){const h=history(id,UI.date);
+      if(h.length&&h[h.length-1].m&&h[h.length-1].m[id])setMyo(UI.date,id,true)}
+    const[w,r]=nextDefault(id);(s.e[id]=s.e[id]||[]).push([w,r]);save();render();return}
   if(a==='del'){const s=ensure(UI.date);s.e[id].splice(i,1);if(!s.e[id].length)delete s.e[id];save();render();return}
   if(a==='w+'||a==='w-'){const s=ensure(UI.date);s.e[id][i][0]=Math.max(0,s.e[id][i][0]+(a==='w+'?5:-5));save();render();return}
   if(a==='r+'||a==='r-'){const s=ensure(UI.date);s.e[id][i][1]=Math.max(0,s.e[id][i][1]+(a==='r+'?1:-1));save();render();return}
