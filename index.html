@@ -235,17 +235,22 @@ const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blu
 
 /* ===== state ===== */
 const KEY='ironledger.v1';
-const BUILD='9 \u00b7 4 Dec 2026';
+const BUILD='10 \u00b7 11 Dec 2026';
 const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let S, UI;
 
 function boot(hot){
   let saved=null;
   try{const raw=localStorage.getItem(KEY); if(raw) saved=JSON.parse(raw)}catch(e){}
-  if(saved&&saved.ex&&saved.s){S=saved}
+  if(saved&&saved.ex&&saved.s){S=saved;SEEDED=false}
   else{
+    /* Nothing in local storage. Inside the Claude app the page runs in a
+       sandboxed frame whose storage iOS does not reliably keep between
+       launches, so this happens on a normal day with no data lost anywhere —
+       the cloud copy is pulled in automatically once capabilities resolve. */
     S={ex:SEED.exercises.map(e=>({...e})),s:{}};
     SEED.sessions.forEach(x=>{S.s[x.d]={d:x.d,n:x.n||'',e:x.e}});
+    SEEDED=true;
   }
   /* One-time backfill. Only dates from the first myo session onward are
      considered, so nothing in the straight-set history can be relabelled. */
@@ -269,7 +274,48 @@ function boot(hot){
   if(!METRICS[UI.metric])UI.metric='vol';
   if(!S.ex.some(e=>e.id===UI.sel))UI.sel=S.ex[0].id;
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Storage full or blocked — export a backup','err')}}
+let SEEDED=false;
+const CLOUD={at:null,err:null,t:null,busy:false};
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(S))}
+  catch(e){flash('Storage full or blocked — export a backup','err')}
+  cloudSync();
+}
+/* Auto-push, debounced. Never runs while the app is still showing the bare
+   seed, so a launch that lost its local storage can't overwrite the good
+   cloud copy with 111 stale sessions. */
+function cloudSync(){
+  if(!CAP.db||SEEDED)return;
+  clearTimeout(CLOUD.t);
+  CLOUD.t=setTimeout(()=>{
+    CLOUD.busy=true;
+    CAP.db.doc('ledger/backup').set({payload:JSON.stringify(S),at:new Date().toISOString()})
+      .then(()=>{CLOUD.at=new Date();CLOUD.err=null})
+      .catch(e=>{CLOUD.err=(e&&(e.message||e.code))||'failed'})
+      .then(()=>{CLOUD.busy=false;if(UI&&UI.tab==='data')render()});
+  },4000);
+}
+/* If this launch came up on the seed, pull the cloud copy back automatically
+   rather than making the user notice and do it by hand. Only ever moves
+   forward: a cloud copy with fewer sessions than what is on screen is ignored. */
+async function autoRestore(){
+  if(!SEEDED||!CAP.db)return;
+  try{
+    const snap=await CAP.db.doc('ledger/backup').get();
+    if(!snap||!snap.exists)return;
+    const d=snap.data();
+    if(!d||!d.payload)return;
+    const o=JSON.parse(d.payload);
+    if(!o||!o.s||!o.ex)return;
+    if(Object.keys(o.s).length<Object.keys(S.s).length)return;
+    S=o;SEEDED=false;
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+    CLOUD.at=d.at?new Date(d.at):new Date();
+    if(!S.ex.some(e=>e.id===UI.sel))UI.sel=S.ex[0].id;
+    render();
+    flash('Restored '+Object.keys(S.s).length+' sessions from your cloud copy','ok','st2');
+  }catch(e){CLOUD.err=(e&&(e.message||e.code))||'restore failed'}
+}
 function saveUI(){try{localStorage.setItem(KEY+'.ui',JSON.stringify(UI))}catch(e){}}
 
 /* ===== helpers ===== */
@@ -524,12 +570,13 @@ function renderData(){
   </div>
   <div class="card sect">
     <h3>Cloud copy</h3>
-    <p>Optional. Stores one encrypted-at-rest copy against your Claude account so a lost or wiped phone doesn't lose the log. Nothing syncs automatically; you press the button.</p>
+    <p>${CAP.db?'Saves automatically a few seconds after any change, and restores itself if this device opens the app with an empty store. The buttons below force it either way.':'Not available in this copy — this one keeps everything on the device, so use Copy JSON to back it up.'}</p>
     <div class="btnrow">
       <button class="btn" data-a="push">Save to cloud</button>
       <button class="btn" data-a="pull">Restore from cloud</button>
     </div>
     <div class="status" id="st2"></div>
+    <p style="margin:8px 0 0;font-size:12.5px">Cloud: <b>${!CAP.resolved?'checking\u2026':!CAP.db?'unavailable here':CLOUD.busy?'saving\u2026':CLOUD.err?('error \u2014 '+esc(CLOUD.err)):CLOUD.at?('synced '+CLOUD.at.toLocaleTimeString()):'waiting for a change'}</b>${SEEDED?' \u00b7 showing the built-in starter data':''}</p>
   </div>
   <div class="card sect">
     <h3>Machines</h3>
@@ -717,6 +764,7 @@ async function resolveCaps(){
   }
   CAP.resolved=true;
   if(UI&&UI.tab==='data')render();
+  await autoRestore();
 }
 
 /* Put the text somewhere it can always be retrieved by hand, and try the
