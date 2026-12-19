@@ -239,7 +239,7 @@ const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blu
 
 /* ===== state ===== */
 const KEY='ironledger.v1';
-const BUILD='11 \u00b7 19 Dec 2026';
+const BUILD='12 \u00b7 19 Dec 2026';
 const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let S, UI;
 
@@ -563,14 +563,16 @@ function renderData(){
     <h3>Backup &amp; export</h3>
     <p>${nf(n)} sessions · ${nf(ns)} sets · ${nf(tv)} lb lifetime volume. Your data lives in this phone's browser storage. Export now and then so a cleared browser can't take it with it.</p>
     <div class="btnrow">
-      <button class="btn pri" data-a="csv">Export CSV</button>
-      <button class="btn pri" data-a="json">Export JSON</button>
-      <button class="btn" data-a="copycsv">Copy CSV</button>
+      <button class="btn pri" data-a="share">Back up to Files</button>
+      <button class="btn" data-a="json">Export JSON</button>
+      <button class="btn" data-a="csv">Export CSV</button>
       <button class="btn" data-a="copy">Copy JSON</button>
+      <button class="btn" data-a="copycsv">Copy CSV</button>
     </div>
     <div class="status" id="st1"></div>
     <textarea class="ta" id="outTa" hidden readonly aria-label="Exported data"></textarea>
-    <p style="margin:10px 0 0;font-size:12.5px">Saving to a file here: <b>${CAP.resolved?(CAP.downloads?'available':(IS_ARTIFACT?'not available in this view':'normal browser download')):'checking\u2026'}</b>. The Copy buttons always work \u2014 paste into Mail or Notes.</p>
+    <p style="margin:10px 0 0;font-size:12.5px">Last backup: <b id="bkDate">${(()=>{const b=lastBackup();return b?fmtBk(b):'none yet'})()}</b>. <b>Back up to Files</b> opens the iPhone share sheet — choose Save to Files to put it in iCloud Drive.</p>
+    <p style="margin:6px 0 0;font-size:12.5px">Saving to a file here: <b>${CAP.resolved?(CAP.downloads?'available':(IS_ARTIFACT?'not available in this view':'normal browser download')):'checking\u2026'}</b>. The Copy buttons always work \u2014 paste into Mail or Notes.</p>
   </div>
   <div class="card sect">
     <h3>Cloud copy</h3>
@@ -683,6 +685,7 @@ document.getElementById('view').addEventListener('click',ev=>{
   if(a==='range'){UI.range=v;render();return}
   if(a==='metric'){UI.metric=v;render();return}
   if(a==='sel'){UI.sel=v;render();window.scrollTo({top:0,behavior:'smooth'});return}
+  if(a==='share'){shareBackup();return}
   if(a==='csv'){doSave('strength-log-'+todayKey()+'.csv',toCSV(),'text/csv','CSV');return}
   if(a==='json'){doSave('strength-log-backup-'+todayKey()+'.json',JSON.stringify(S),'application/json','Backup JSON');return}
   if(a==='copycsv'){copyOut(toCSV(),'CSV');return}
@@ -797,13 +800,46 @@ function blobDownload(filename,data,mime){
   }catch(e){return false}
 }
 
+/* Hand the backup to the iOS share sheet, so one tap reaches Save to Files
+   (iCloud Drive) or Mail. Built and called synchronously inside the click
+   handler: sharing needs the tap's user activation still to be live, the same
+   constraint that silently broke the export buttons once before. */
+function shareBackup(){
+  const data=JSON.stringify(S);
+  const name='strength-log-'+todayKey()+'.json';
+  let file=null;
+  try{file=new File([data],name,{type:'application/json'})}catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+    navigator.share({files:[file],title:'Strength Log backup'})
+      .then(()=>{markBackup();flash('Sent to the share sheet — choose Save to Files','ok','st1')})
+      .catch(e=>{
+        if(e&&e.name==='AbortError')return flash('Backup cancelled','','st1');
+        flash('Share sheet refused it — saving as a file instead','','st1');
+        doSave(name,data,'application/json','Backup JSON');
+      });
+    return;
+  }
+  flash('No share sheet in this browser — saving as a file instead','','st1');
+  doSave(name,data,'application/json','Backup JSON');
+}
+const fmtBk=d=>d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+function markBackup(){
+  const now=new Date();
+  try{localStorage.setItem(KEY+'.bk',now.toISOString())}catch(e){}
+  const el=document.getElementById('bkDate');   // patch in place, never re-render
+  if(el)el.textContent=fmtBk(now);
+}
+function lastBackup(){
+  try{const v=localStorage.getItem(KEY+'.bk');return v?new Date(v):null}catch(e){return null}
+}
+
 /* Called straight from the click handler — no await before save(). */
 function doSave(filename,data,mime,label){
   if(CAP.downloads){
     let pr;
     try{pr=CAP.downloads.save({filename,data})}
     catch(e){return copyOut(data,label)}
-    pr.then(()=>flash('Saved '+filename,'ok','st1'))
+    pr.then(()=>{markBackup();flash('Saved '+filename,'ok','st1')})
       .catch(e=>{
         const c=(e&&e.code)||'';
         if(c==='declined')return flash('Save cancelled','','st1');
@@ -812,7 +848,7 @@ function doSave(filename,data,mime,label){
       });
     return;
   }
-  if(!IS_ARTIFACT&&blobDownload(filename,data,mime))return flash('Saved '+filename,'ok','st1');
+  if(!IS_ARTIFACT&&blobDownload(filename,data,mime)){markBackup();return flash('Saved '+filename,'ok','st1')}
   copyOut(data,label);
 }
 function cloudPush(){
