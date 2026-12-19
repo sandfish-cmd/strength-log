@@ -239,7 +239,7 @@ const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blu
 
 /* ===== state ===== */
 const KEY='ironledger.v1';
-const BUILD='12 \u00b7 19 Dec 2026';
+const BUILD='13 \u00b7 19 Dec 2026';
 const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let S, UI;
 
@@ -686,8 +686,8 @@ document.getElementById('view').addEventListener('click',ev=>{
   if(a==='metric'){UI.metric=v;render();return}
   if(a==='sel'){UI.sel=v;render();window.scrollTo({top:0,behavior:'smooth'});return}
   if(a==='share'){shareBackup();return}
-  if(a==='csv'){doSave('strength-log-'+todayKey()+'.csv',toCSV(),'text/csv','CSV');return}
-  if(a==='json'){doSave('strength-log-backup-'+todayKey()+'.json',JSON.stringify(S),'application/json','Backup JSON');return}
+  if(a==='csv'){doSave('Strength Log '+todayKey()+'.csv',toCSV(),'text/csv','CSV');return}
+  if(a==='json'){doSave('Strength Log Backup '+todayKey()+'.json',JSON.stringify(S),'application/json','Backup JSON');return}
   if(a==='copycsv'){copyOut(toCSV(),'CSV');return}
   if(a==='copy'){copyOut(JSON.stringify(S),'Backup JSON');return}
   if(a==='push'){cloudPush();return}
@@ -806,11 +806,11 @@ function blobDownload(filename,data,mime){
    constraint that silently broke the export buttons once before. */
 function shareBackup(){
   const data=JSON.stringify(S);
-  const name='strength-log-'+todayKey()+'.json';
+  const name='Strength Log Backup '+todayKey()+'.json';
   let file=null;
   try{file=new File([data],name,{type:'application/json'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
-    navigator.share({files:[file],title:'Strength Log backup'})
+    navigator.share({files:[file]})
       .then(()=>{markBackup();flash('Sent to the share sheet — choose Save to Files','ok','st1')})
       .catch(e=>{
         if(e&&e.name==='AbortError')return flash('Backup cancelled','','st1');
