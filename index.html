@@ -239,7 +239,7 @@ const SEED={"exercises":[{"id":"chest_press","name":"Chest Press","machine":"Blu
 
 /* ===== state ===== */
 const KEY='ironledger.v1';
-const BUILD='13 \u00b7 19 Dec 2026';
+const BUILD='14 \u00b7 20 Dec 2026';
 const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let S, UI;
 
@@ -598,10 +598,25 @@ function renderData(){
     <div class="status" id="st3"></div>
   </div>
   <div class="card sect">
-    <h3>Restore from a backup file</h3>
-    <p>Paste a JSON backup here to replace everything currently stored. This is also how you move your log between the Claude-hosted copy and the offline home-screen copy: export from one, paste into the other. They keep separate storage and do not sync.</p>
+    <h3>Restore from a backup</h3>
+    <p>Load a <b>Strength Log Backup</b> file you saved earlier. This is also how you move your log between copies of the app — they keep separate storage and never sync.</p>
+    <div class="btnrow"><button class="btn pri" data-a="pickfile">Choose a backup file</button></div>
+    <input type="file" id="fileIn" accept=".json,application/json,text/plain" hidden>
+    ${PENDING?`<div class="card" style="padding:13px;margin-top:11px;border-color:var(--accent)">
+      <div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Ready to restore</div>
+      <div style="font-weight:600;margin:3px 0 5px;word-break:break-word">${esc(PENDING.name)}</div>
+      <div class="mono" style="font-size:14px">${nf(PENDING.sum.n)} sessions · ${nf(PENDING.sum.sets)} sets</div>
+      <div class="mono" style="font-size:13px;color:var(--muted)">${PENDING.sum.from} → ${PENDING.sum.to}</div>
+      <div style="font-size:13.5px;margin-top:8px;color:var(--muted)">On this device now: ${nf(Object.keys(S.s).length)} sessions</div>
+      ${PENDING.sum.n<Object.keys(S.s).length?`<div class="down" style="font-size:13.5px;margin-top:7px;font-weight:600">This backup holds ${nf(Object.keys(S.s).length-PENDING.sum.n)} fewer session${Object.keys(S.s).length-PENDING.sum.n===1?'':'s'} than you have now. Replacing cannot be undone.</div>`:''}
+      <div class="btnrow" style="margin-top:11px">
+        <button class="btn pri" data-a="dorestore">Replace all data</button>
+        <button class="btn" data-a="cancelrestore">Cancel</button>
+      </div>
+    </div>`:''}
+    <p style="margin:13px 0 6px;font-size:12.5px;color:var(--muted)">Or paste the backup text instead:</p>
     <textarea class="ta" id="impTa" placeholder='{"ex":[…],"s":{…}}'></textarea>
-    <div class="btnrow" style="margin-top:9px"><button class="btn" data-a="import">Replace all data</button></div>
+    <div class="btnrow" style="margin-top:9px"><button class="btn" data-a="import">Load pasted text</button></div>
     <div class="status" id="st4"></div>
   </div>`;
 }
@@ -667,6 +682,7 @@ function bindChart(){
 
 /* ===== events ===== */
 const VIEW=document.getElementById('view');
+VIEW.addEventListener('change',ev=>{if(ev.target&&ev.target.id==='fileIn')readPicked(ev.target)});
 document.getElementById('dateIn').addEventListener('change',e=>{UI.date=e.target.value||todayKey();render()});
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{UI.tab=b.dataset.tab;render();window.scrollTo(0,0)}));
 
@@ -694,7 +710,13 @@ document.getElementById('view').addEventListener('click',ev=>{
   if(a==='pull'){cloudPull();return}
   if(a==='rmex'){const e=ex(v);if(!e)return;S.ex=S.ex.filter(x=>x.id!==v);if(UI.sel===v)UI.sel=S.ex[0]?.id;save();render();flash(e.name+' removed from the list. Its history is still in your backups.','','st3');return}
   if(a==='addex'){addEx();return}
-  if(a==='import'){doImport();return}
+  if(a==='pickfile'){const el=document.getElementById('fileIn');if(el)el.click();return}
+  if(a==='dorestore'){applyRestore();return}
+  if(a==='cancelrestore'){PENDING=null;render();flash('Restore cancelled','','st4');return}
+  if(a==='import'){
+    const raw=(document.getElementById('impTa').value||'').trim();
+    if(!raw)return flash('Paste a backup first','err','st4');
+    stageRestore(raw,'pasted text');return}
 });
 document.getElementById('view').addEventListener('input',ev=>{
   const t=ev.target;
@@ -752,13 +774,44 @@ function addEx(){
   S.ex.push({id,name,machine:mach,settings:st,line});
   save();render();flash(name+' added','ok','st3');
 }
-function doImport(){
-  const raw=document.getElementById('impTa').value.trim();
-  if(!raw)return flash('Paste a backup first','err','st4');
-  try{const o=JSON.parse(raw);
-    if(!o.ex||!o.s)throw 0;
-    S=o;save();UI.open=null;UI.sel=S.ex[0].id;render();flash('Restored '+Object.keys(S.s).length+' sessions','ok','st4');
-  }catch(e){flash('That is not a valid Strength Log backup','err','st4')}
+/* ---- restore ------------------------------------------------------------
+   Replacing the log is the only irreversible action in the app, so a backup is
+   parsed, summarised and shown against what is already here BEFORE anything is
+   overwritten. Nothing is ever replaced on a single tap. */
+let PENDING=null;
+function summarise(o){
+  const ds=Object.keys(o.s).sort();
+  let sets=0;
+  Object.values(o.s).forEach(x=>Object.values((x&&x.e)||{}).forEach(ss=>{sets+=(ss||[]).length}));
+  return {n:ds.length,from:ds[0],to:ds[ds.length-1],sets};
+}
+function stageRestore(raw,name){
+  let o=null;
+  try{o=JSON.parse(raw)}catch(e){PENDING=null;render();return flash('That file is not valid JSON','err','st4')}
+  if(!o||typeof o!=='object'||!Array.isArray(o.ex)||!o.ex.length||!o.s||typeof o.s!=='object'){
+    PENDING=null;render();return flash('That is not a Strength Log backup','err','st4');
+  }
+  if(!Object.keys(o.s).length){PENDING=null;render();return flash('That backup has no sessions in it','err','st4')}
+  PENDING={o,name:name||'pasted text',sum:summarise(o)};
+  render();
+}
+function applyRestore(){
+  if(!PENDING)return;
+  const n=PENDING.sum.n;
+  S=PENDING.o;PENDING=null;SEEDED=false;
+  UI.open=null;
+  if(!S.ex.some(e=>e.id===UI.sel))UI.sel=S.ex[0].id;
+  save();render();
+  flash('Restored '+nf(n)+' sessions','ok','st4');
+}
+function readPicked(input){
+  const f=input.files&&input.files[0];
+  input.value='';                       // so the same file can be picked twice
+  if(!f)return;
+  const ok=t=>stageRestore(t,f.name);
+  const bad=()=>flash('Could not read that file','err','st4');
+  if(f.text)f.text().then(ok,bad);
+  else{const r=new FileReader();r.onload=()=>ok(String(r.result));r.onerror=bad;r.readAsText(f)}
 }
 /* True only on the Claude-hosted copy, where the page is sandboxed and an
    <a download> is inert. The GitHub Pages copy has no `claude` object at all. */
